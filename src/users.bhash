@@ -6,6 +6,7 @@
     एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS account_settings(username TEXT PRIMARY KEY REFERENCES users(username),display_name TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('viewer','agent','approver','asset_manager','admin')),active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)))");
     एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS user_permissions(username TEXT NOT NULL REFERENCES users(username),permission TEXT NOT NULL CHECK(permission IN ('records.write','approvals.manage','assets.manage','users.manage')),PRIMARY KEY(username,permission))");
     एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS user_audit(id INTEGER PRIMARY KEY,actor TEXT NOT NULL,target TEXT NOT NULL,action TEXT NOT NULL,created TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')))");
+    एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS account_teams(username TEXT PRIMARY KEY REFERENCES users(username),team TEXT NOT NULL REFERENCES teams(name))");
     // Additive migration: only accounts with no settings receive legacy defaults.
     संसाधन (ल: लेनदेन = ड.लेनदेन()) {
         एसक्यूएल(ड,"INSERT OR IGNORE INTO user_permissions SELECT username,'records.write' FROM users WHERE username NOT IN (SELECT username FROM account_settings)");
@@ -44,7 +45,7 @@
 }
 फलन भूमिकापाठ(भूमिका: पाठ) -> पाठ {
     यदि (भूमिका=="admin") { लौटाओ "व्यवस्थापक"; } यदि (भूमिका=="agent") { लौटाओ "सेवा प्रतिनिधि"; }
-    यदि (भूमिका=="approver") { लौटाओ "स्वीकृतिदाता"; } यदि (भूमिका=="asset_manager") { लौटाओ "संपत्ति प्रबंधक"; } लौटाओ "दर्शक";
+    यदि (भूमिका=="approver") { लौटाओ "स्वीकृतिदाता"; } यदि (भूमिका=="asset_manager") { लौटाओ "संपत्ति प्रबंधक"; } लौटाओ "सामान्य उपयोगकर्ता";
 }
 फलन अनुमतिपाठ(अनुमति: पाठ) -> पाठ {
     यदि (अनुमति=="records.write") { लौटाओ "अभिलेख प्रबंधन"; } यदि (अनुमति=="approvals.manage") { लौटाओ "स्वीकृति निर्णय"; }
@@ -63,12 +64,19 @@
             स्थिर फल: मानचित्र<पाठ,सर्ववस्तु> = नया मानचित्र<पाठ,सर्ववस्तु>(); स्थिर खाते: सूची<सर्ववस्तु> = नया सूची<सर्ववस्तु>();
             संसाधन (क: कथन = ड.तैयार("SELECT username,display_name,role,active FROM account_settings ORDER BY username")) {
                 जबतक (क.अगला()) {
-                    स्थिर व: मानचित्र<पाठ,सर्ववस्तु> = नया मानचित्र<पाठ,सर्ववस्तु>(); व["username"]=क.पाठलो(०); व["display_name"]=क.पाठलो(१); व["role"]=क.पाठलो(२); व["active"]=क.तार्किकलो(३); व["permissions"]=अनुमतियाँ(ड,क.पाठलो(०)); खाते.जोड़ो(व);
+                    स्थिर व: मानचित्र<पाठ,सर्ववस्तु> = नया मानचित्र<पाठ,सर्ववस्तु>(); व["username"]=क.पाठलो(०); व["display_name"]=क.पाठलो(१); व["role"]=क.पाठलो(२); व["active"]=क.तार्किकलो(३); व["permissions"]=अनुमतियाँ(ड,क.पाठलो(०)); व["team"]=खाताटीम(ड,क.पाठलो(०)); खाते.जोड़ो(व);
                 }
             }
-            फल["users"]=खाते; फल["audit"]=पंक्तियाँ(ड,"SELECT actor,target,action,created FROM user_audit ORDER BY id DESC LIMIT 200",नया सूची<पाठ>{"actor","target","action","created"}); लौटाओ वेब.जेसन(२००,फल);
+            फल["users"]=खाते; फल["teams"]=पंक्तियाँ(ड,"SELECT name FROM teams ORDER BY name",नया सूची<पाठ>{"name"}); फल["audit"]=पंक्तियाँ(ड,"SELECT actor,target,action,created FROM user_audit ORDER BY id DESC LIMIT 200",नया सूची<पाठ>{"actor","target","action","created"}); लौटाओ वेब.जेसन(२००,फल);
         }
         स्थिर मूल: मानचित्र<पाठ,सर्ववस्तु> = वस्तुलो(अ);
+        यदि (अ.पथ=="/api/teams") {
+            स्थिर टीमनाम: पाठ = क्षेत्र(मूल,"name",१२०); यदि (टीमनाम=="") { फेंको नया वेबत्रुटि(४२२,"टीम का नाम लिखें।"); }
+            संसाधन (ल: लेनदेन = ड.लेनदेन()) {
+                संसाधन (क: कथन = ड.तैयार("INSERT OR IGNORE INTO teams(name) VALUES (?)")) { क.पाठरखो(१,टीमनाम); यदि (क.चलाओ()==०) { फेंको नया वेबत्रुटि(४०९,"यह टीम पहले से है।"); } }
+                यह.लेखा(स.उपयोगकर्ता(),टीमनाम,"टीम बनाई गई"); ल.सहेजो();
+            } लौटाओ वेब.पाठउत्तर(२०१,"");
+        }
         मान नाम: पाठ = "";
         यदि (अ.पथमान.है("username")) { नाम=अ.पथमान["username"]; } अन्यथा { नाम=क्षेत्र(मूल,"username",६४); }
         मान पुरानीभूमिका: पाठ = ""; मान पुरानासक्रिय: तार्किक = असत्य;
@@ -88,6 +96,8 @@
             प्रत्येक (नया सूची<पाठ>{" ","\t","\r","\n","/","\\","?","#","%"} में चिह्न: पाठ) { यदि (पाठ्य.है(नाम,चिह्न)) { फेंको नया वेबत्रुटि(४२२,"नाम में रिक्त स्थान या पथ चिह्न न रखें।"); } }
         }
         स्थिर नामपाठ: पाठ = क्षेत्र(मूल,"display_name",१२०); स्थिर भूमिका: पाठ = क्षेत्र(मूल,"role",३०);
+        मान टीम: पाठ = खाताटीम(ड,नाम); यदि (मूल.है("team")) { टीम=क्षेत्र(मूल,"team",१२०); }
+        यदि (टीम!="") { टीमजाँच(ड,टीम); }
         यदि (नामपाठ=="" || !मान्यविकल्प(भूमिका,नया सूची<पाठ>{"viewer","agent","approver","asset_manager","admin"})) { फेंको नया वेबत्रुटि(४२२,"नाम और भूमिका जाँचें।"); }
         यदि (!मूल.है("active") || !प्रकारहै<तार्किक>(मूल["active"])) { फेंको नया वेबत्रुटि(४२२,"खाते की स्थिति आवश्यक है।"); }
         स्थिर सक्रिय: तार्किक = परिवर्तित<तार्किक>(मूल["active"]);
@@ -116,11 +126,14 @@
                 संसाधन (क: कथन = ड.तैयार("DELETE FROM user_permissions WHERE username=?")) { क.पाठरखो(१,नाम); क.चलाओ(); }
             }
             प्रत्येक (अनुमतिमान में अनु: पाठ) { संसाधन (क: कथन = ड.तैयार("INSERT INTO user_permissions(username,permission) VALUES (?,?)")) { क.पाठरखो(१,नाम); क.पाठरखो(२,अनु); क.चलाओ(); } }
+            संसाधन (क: कथन = ड.तैयार("DELETE FROM account_teams WHERE username=?")) { क.पाठरखो(१,नाम); क.चलाओ(); }
+            यदि (टीम!="") { संसाधन (क: कथन = ड.तैयार("INSERT INTO account_teams(username,team) VALUES (?,?)")) { क.पाठरखो(१,नाम); क.पाठरखो(२,टीम); क.चलाओ(); } }
             मान कार्य: पाठ = "खाता अद्यतन"; यदि (नवीन) { कार्य="खाता बनाया"; }
             मान स्थितिपाठ: पाठ = "निष्क्रिय"; यदि (सक्रिय) { स्थितिपाठ="सक्रिय"; }
             स्थिर अनुमतिनाम: सूची<पाठ> = नया सूची<पाठ>(); प्रत्येक (अनुमतिमान में अनु: पाठ) { अनुमतिनाम.जोड़ो(अनुमतिपाठ(अनु)); }
             मान अनुमतिविवरण: पाठ = पाठ्य.जोड़ो(अनुमतिनाम,", "); यदि (अनुमतिविवरण=="") { अनुमतिविवरण="केवल पढ़ना"; }
-            यह.लेखा(स.उपयोगकर्ता(),नाम,कार्य+" · भूमिका: "+भूमिकापाठ(भूमिका)+" · स्थिति: "+स्थितिपाठ+" · अनुमतियाँ: "+अनुमतिविवरण); ल.सहेजो();
+            मान टीमपाठ: पाठ = टीम; यदि (टीमपाठ=="") { टीमपाठ="कोई टीम नहीं"; }
+            यह.लेखा(स.उपयोगकर्ता(),नाम,कार्य+" · भूमिका: "+भूमिकापाठ(भूमिका)+" · टीम: "+टीमपाठ+" · स्थिति: "+स्थितिपाठ+" · अनुमतियाँ: "+अनुमतिविवरण); ल.सहेजो();
         }
         यदि (!नवीन) { म.उपयोगकर्ताहटाओ(नाम); }
         मान कोड: पूर्णांक = २०४; यदि (नवीन) { कोड=२०१; } लौटाओ वेब.पाठउत्तर(कोड,"");

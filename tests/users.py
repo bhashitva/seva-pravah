@@ -16,7 +16,8 @@ class UserManagement(unittest.TestCase):
 
     def account(self, username, role='viewer', permissions=None, active=True):
         return {'username':username, 'display_name':'परीक्षण '+username, 'role':role,
-                'permissions':permissions or [], 'active':active, 'password':self.password}
+                'permissions':permissions or [], 'active':active, 'password':self.password,
+                'team':'सेवा डेस्क' if role in ['agent','approver','asset_manager'] else ''}
 
     def test_accounts_permissions_and_session_revocation(self):
         admin=self.login('manager')

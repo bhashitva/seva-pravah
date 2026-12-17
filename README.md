@@ -17,10 +17,11 @@ This is a working initial product, not a complete replica of ServiceNow.
 - Devanagari account administration: create/edit users, role presets, permission grants,
   activation/deactivation, password resets and account audit history.
 
-All active signed-in users can read organizational cases. Roles provide starting
-permission sets; administrators can adjust record, approval and asset permissions.
-User administration is reserved for the administrator role. This release does not
-provide record-level segregation or multi-tenant isolation.
+Ticket visibility is enforced on the server: regular users see tickets they created,
+service roles see their own tickets plus tickets assigned to their team, and active
+administrators see everything. Action permissions are checked in addition to this
+record scope. User administration is reserved for administrators. This release
+does not provide multiple isolated organizations in one database.
 
 ## User management / उपयोगकर्ता प्रबंधन
 
@@ -32,9 +33,9 @@ historical records and account audit entries remain intact.
 
 | Role | Default permissions |
 | --- | --- |
-| दर्शक / viewer | Read organizational cases |
-| सेवा प्रतिनिधि / agent | Read, create and update cases; add comments |
-| स्वीकृतिदाता / approver | Agent permissions plus approval decisions |
+| सामान्य उपयोगकर्ता / viewer | Create and read own tickets; comment on own tickets |
+| सेवा प्रतिनिधि / agent | Read own/team tickets; update tickets assigned to own team |
+| स्वीकृतिदाता / approver | Agent permissions plus decisions on own team's approvals |
 | संपत्ति प्रबंधक / asset_manager | Agent permissions plus CMDB management |
 | व्यवस्थापक / admin | All permissions, including account administration |
 
@@ -50,6 +51,36 @@ through a private channel.
 Existing `admin` accounts keep full access. Existing `reader` accounts migrate to
 the agent preset. The migration adds tables and preserves existing password hashes,
 cases and database compatibility. It does not restore permissions removed later.
+
+## Record-level permissions / टिकट की पहुँच
+
+In **उपयोगकर्ता प्रबंधन**, use **＋ नई टीम** to create a service team and
+**संपादित करें → सेवा टीम** to assign each agent, approver or asset manager.
+Existing accounts are not automatically assigned to a team. A service account
+without a team can read its own tickets but cannot manage another team's tickets.
+Changing team membership revokes the account's sessions; subsequent requests use
+the current database membership, not client-supplied roles or team names.
+
+New tickets are owned by the authenticated creator. Their initial team is routed
+by type: security → सुरक्षा दल, employee services → मानव संसाधन, otherwise →
+सेवा डेस्क. Administrators can select a team at intake or change **टिकट की सेवा टीम**
+inside a ticket. Only administrators may move tickets between teams. The individual
+assignee text is separate from the team and cannot expand access. Legacy assignment
+labels are imported once as initial team names; administrators can review and
+reassign those tickets without changing their ownership or history.
+
+List responses, direct ticket requests, comments, approval details, audit history,
+dashboard totals and CSV exports all use the same server-filtered ticket scope.
+Hidden ticket IDs return the same 404 response as nonexistent tickets. Ticket
+status/assignee changes and approval decisions require an administrator or a
+matching service-team membership, plus the relevant action permission. Owning a
+ticket permits reading and, with `records.write`, commenting; ownership alone does
+not permit status changes, reassignment or self-approval. A permission grant cannot
+turn a regular account into an agent or bypass team boundaries.
+
+Existing permission selections are preserved, including read-only regular accounts.
+Selecting the regular-user role now defaults to ticket creation/comment permission.
+CMDB assets and team names remain shared reference data; ticket contents are scoped.
 
 ## Build and run locally (PowerShell, JDK 17+)
 
@@ -74,6 +105,7 @@ SHA-256 file. Compiled output includes the Bhash and SQLite runtimes.
 ```powershell
 python tests/integration.py
 python tests/users.py
+python tests/record_access.py
 node --check public/app.js
 node --check public/users.js
 ```
@@ -84,6 +116,9 @@ comments, audit history, restart persistence and SQLite integrity.
 Account tests also verify per-permission API access, Unicode usernames, duplicate
 and invalid inputs, session revocation, password reset, deactivation, administrator
 lockout protection and migration persistence.
+Record-access tests attempt cross-owner/team reads, writes, comments and approvals,
+forged ownership/team values, assignee-based bypasses, team transfers and membership
+changes, and verify filtering of all ticket-related collections after restart.
 
 ## Deployment
 

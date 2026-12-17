@@ -54,6 +54,10 @@ class WorkflowIntegration(unittest.TestCase):
         for user, role in [('manager','admin'), ('agent','reader')]:
             env = dict(os.environ, BHASH_INITIAL_PASSWORD=cls.password)
             subprocess.run(['java','-jar',APP_JAR,f'--db={cls.db}',f'--init-user={user}',f'--role={role}'], cwd=ROOT,env=env,check=True,capture_output=True)
+        # Fixture membership is explicit; production migration never assigns teams.
+        with sqlite3.connect(cls.db) as connection:
+            connection.execute("INSERT INTO account_teams(username,team) VALUES (?,?)",('agent','सेवा डेस्क'))
+        connection.close()
         with socket.socket() as s:
             s.bind(('127.0.0.1',0))
             cls.port=s.getsockname()[1]

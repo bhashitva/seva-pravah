@@ -1,0 +1,34 @@
+आयात मानक.डेटाबेस; आयात मानक.कथन; आयात मानक.वेबत्रुटि;
+
+फलन व्यवस्थापकहै(ड: डेटाबेस, नाम: पाठ) -> तार्किक {
+    संसाधन (क: कथन = ड.तैयार("SELECT 1 FROM account_settings WHERE username=? AND active=1 AND role='admin'")) { क.पाठरखो(१,नाम); लौटाओ क.अगला(); }
+}
+फलन खाताभूमिका(ड: डेटाबेस, नाम: पाठ) -> पाठ {
+    संसाधन (क: कथन = ड.तैयार("SELECT role FROM account_settings WHERE username=?")) { क.पाठरखो(१,नाम); यदि (क.अगला()) { लौटाओ क.पाठलो(०); } } लौटाओ "";
+}
+फलन खाताटीम(ड: डेटाबेस, नाम: पाठ) -> पाठ {
+    संसाधन (क: कथन = ड.तैयार("SELECT team FROM account_teams WHERE username=?")) { क.पाठरखो(१,नाम); यदि (क.अगला()) { लौटाओ क.पाठलो(०); } } लौटाओ "";
+}
+फलन टीमजाँच(ड: डेटाबेस, टीम: पाठ) -> शून्य {
+    संसाधन (क: कथन = ड.तैयार("SELECT name FROM teams WHERE name=?")) { क.पाठरखो(१,टीम); यदि (!क.अगला()) { फेंको नया वेबत्रुटि(४२२,"मान्य टीम चुनें।"); } }
+}
+// Every ticket query uses this predicate, with r always the records alias.
+// Ownership allows reading; service actions also require explicit team membership.
+फलन दृश्यशर्त() -> पाठ {
+    लौटाओ "EXISTS (SELECT 1 FROM account_settings access_user LEFT JOIN account_teams membership ON membership.username=access_user.username WHERE access_user.username=? AND access_user.active=1 AND (access_user.role='admin' OR r.creator=access_user.username OR (access_user.role IN ('agent','approver','asset_manager') AND EXISTS (SELECT 1 FROM record_teams assigned WHERE assigned.record_id=r.id AND assigned.team=membership.team))))";
+}
+फलन अभिलेखदेखो(ड: डेटाबेस, नाम: पाठ, पहचान: पाठ) -> शून्य {
+    संसाधन (क: कथन = ड.तैयार("SELECT r.id FROM records r WHERE "+दृश्यशर्त()+" AND r.id=?")) { क.पाठरखो(१,नाम); क.पाठरखो(२,पहचान); यदि (!क.अगला()) { फेंको नया वेबत्रुटि(४०४,"अभिलेख नहीं मिला।"); } }
+}
+फलन अभिलेखसँभालो(ड: डेटाबेस, नाम: पाठ, पहचान: पाठ) -> शून्य {
+    संसाधन (क: कथन = ड.तैयार("SELECT 1 FROM records r JOIN account_settings a ON a.username=? AND a.active=1 WHERE r.id=? AND (a.role='admin' OR (a.role IN ('agent','approver','asset_manager') AND EXISTS (SELECT 1 FROM account_teams m JOIN record_teams t ON t.team=m.team WHERE m.username=a.username AND t.record_id=r.id)))")) {
+        क.पाठरखो(१,नाम); क.पाठरखो(२,पहचान); यदि (!क.अगला()) { फेंको नया वेबत्रुटि(४०३,"यह टिकट आपकी टीम को सौंपा नहीं गया है।"); }
+    }
+}
+फलन दृश्यपंक्तियाँ(ड: डेटाबेस, एस: पाठ, स्तंभ: सूची<पाठ>, नाम: पाठ, पहचान: पाठ) -> सूची<सर्ववस्तु> {
+    स्थिर फल: सूची<सर्ववस्तु> = नया सूची<सर्ववस्तु>();
+    संसाधन (क: कथन = ड.तैयार(एस)) {
+        क.पाठरखो(१,नाम); क.पाठरखो(२,पहचान); क.पाठरखो(३,पहचान);
+        जबतक (क.अगला()) { स्थिर व: मानचित्र<पाठ,सर्ववस्तु> = नया मानचित्र<पाठ,सर्ववस्तु>(); मान ग: पूर्णांक=०; प्रत्येक (स्तंभ में शीर्ष: पाठ) { व[शीर्ष]=क.पाठलो(ग); ग=ग+१; } फल.जोड़ो(व); }
+    } लौटाओ फल;
+}
