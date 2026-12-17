@@ -128,7 +128,7 @@ SHA-256 file. Compiled output includes the Bhash and SQLite runtimes.
 
 ### Automated browser checks
 
-`Browser regression tests` is a required dependency of **CI passed** on PRs and
+`Browser and accessibility tests` is a required dependency of **CI passed** on PRs and
 `main`, so a browser failure prevents merging and production deployment. The
 locked Playwright dependency runs desktop Chromium, Firefox and WebKit, plus
 Pixel 7 Chrome and iPhone 13 Safari emulation, against the compiled Bhash application.
@@ -155,14 +155,27 @@ Tests run with one worker and no automatic retries. Every test starts a fresh
 browser context; mutation scenarios use separate fixture tickets.
 The nine workflow scenarios run in all five projects. Three additional mobile
 checks cover portrait login, horizontal navigation, page overflow, responsive
-filters, inline assignment, ticket dialogs and landscape resizing: 51 checks in
-total. Mobile devices are emulated; these runs do not replace physical-device QA.
+filters, inline assignment, ticket dialogs and landscape resizing: 51 workflow/layout checks.
+Five accessibility scenarios run in each project as well: 76 checks in total.
+Mobile devices are emulated; these runs do not replace physical-device QA.
 CI runs one project per matrix job with `fail-fast: false`, so every result is
 reported. The existing **CI passed** gate requires the entire matrix to succeed.
 Responsive scenarios use separate fixture identities to avoid adding login traffic
 to the workflow scenarios' accounts; authentication rate limiting remains enabled.
 
-GitHub saves the HTML report, server log, and failure-only screenshots/traces as
+Accessibility checks combine strict axe-core scans using WCAG 2 A/AA, 2.1 A/AA,
+and 2.2 AA tags with real keyboard interactions. They check Hindi document language,
+form names, required-field focus, Tab/Shift+Tab order, keyboard login/navigation,
+the skip link, visible focus, all five modal dialogs, focus containment,
+Escape/Cancel dismissal, return to the opener, and inline-assignment focus after
+refresh. Scans cover login, personal tickets, the team queue, user administration,
+and record/user/password/team dialogs. No rules or page regions are exempted.
+Run just these checks with `npm run test:accessibility -- --project=chromium`.
+Dedicated fixture identities keep authentication throttling enabled. Automated
+checks do not certify complete WCAG compliance; screen-reader testing and manual
+accessibility reviews remain necessary.
+
+GitHub saves the HTML report, full axe JSON results, server log, and failure-only screenshots/traces as
 the `browser-results-<project>` artifacts for seven days. Reports are also available locally
 under `test-results/browser-report/` with `npm run test:browser:report`. These
 artifacts contain only the disposable test accounts and records. Database files,
