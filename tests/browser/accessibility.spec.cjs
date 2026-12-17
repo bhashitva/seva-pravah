@@ -15,11 +15,13 @@ async function scan(page, testInfo, name) {
 }
 
 async function tabTo(page, locator, backwards=false) {
+  const visited=new Set();
   for(let count=0;count<90;count++) {
     if(await locator.evaluate(el=>el===document.activeElement))return;
+    visited.add(await page.evaluate(()=>{const el=document.activeElement;return `${el.tagName}#${el.id}:${el.textContent?.trim().slice(0,45)}`;}));
     await page.keyboard.press(backwards?'Shift+Tab':'Tab');
   }
-  throw new Error('Control could not be reached using the keyboard');
+  throw new Error(`Control could not be reached using the keyboard; visited ${[...visited].join(' | ')}`);
 }
 
 async function checkDialog(page, testInfo, opener, dialog, name, report) {
