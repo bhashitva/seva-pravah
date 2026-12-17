@@ -126,6 +126,38 @@ SHA-256 file. Compiled output includes the Bhash and SQLite runtimes.
 
 ## Validation
 
+### Automated browser checks
+
+`Browser regression tests` is a required dependency of **CI passed** on PRs and
+`main`, so a browser failure prevents merging and production deployment. The
+locked Playwright dependency runs Chromium against the compiled Bhash application
+and a disposable SQLite database on loopback ports 8765/8766. Production URLs,
+accounts and credentials are not used; the server is never reused between runs.
+
+```sh
+bash scripts/build.sh
+npm ci --ignore-scripts
+npx playwright install --with-deps chromium
+npm run test:browser
+```
+
+On Windows, use `scripts/build.ps1` and `npx playwright install chromium`.
+`SEVA_TEST_JAR` can select an existing compiled JAR. Both fixture ports must be
+available. Browser tests cover invalid/inactive login, logout and session revocation,
+regular/agent/admin access, personal and team queues, search and filters,
+read-only/unassigned agents, self/teammate assignment, persisted history, pending
+approvals, closed tickets, cross-team rejection and concurrent assignment conflicts.
+Tests run with one worker and no automatic retries. Every test starts a fresh
+browser context; mutation scenarios use separate fixture tickets.
+
+GitHub saves the HTML report, server log, and failure-only screenshots/traces as
+the `browser-results` artifact for seven days. Reports are also available locally
+under `test-results/browser-report/` with `npm run test:browser:report`. These
+artifacts contain only the disposable test accounts and records. Database files,
+browser output and `node_modules` are excluded from Git and Docker build contexts.
+
+### API and deployment checks
+
 ```powershell
 python tests/integration.py
 python tests/users.py
