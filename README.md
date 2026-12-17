@@ -73,6 +73,11 @@ for live backups (copying only the database file in WAL mode is unsafe).
 
 ## Scope and limits
 
+Automatic deployment from `main` is provided by the VPS timer described in
+[`deploy/automatic/README.md`](deploy/automatic/README.md). It builds each new
+revision, checks a candidate container and the live HTTPS endpoint, and restores
+the previous image if deployment health checks fail.
+
 This release provides fixed workflow rules, not a visual workflow editor.
 It does not include generative AI, real monitoring/discovery, SSO/MFA, integrations,
 attachments, outbound email, password recovery or enterprise tenant isolation.

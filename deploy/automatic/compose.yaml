@@ -1,0 +1,25 @@
+services:
+  seva-flow:
+    image: ${SEVA_IMAGE:?Set SEVA_IMAGE to a built release image}
+    pull_policy: never
+    restart: unless-stopped
+    volumes:
+      - seva-data:/data
+    networks:
+      - proxy
+    ports:
+      - "127.0.0.1:8087:8087"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 768m
+    cpus: 1.0
+volumes:
+  seva-data:
+    external: true
+    name: seva-flow_seva-data
+networks:
+  proxy:
+    external: true
+    name: bhash-playground_public

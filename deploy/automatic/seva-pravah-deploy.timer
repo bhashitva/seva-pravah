@@ -1,0 +1,11 @@
+[Unit]
+Description=Check seva-pravah main for a new release every minute
+
+[Timer]
+OnBootSec=90s
+OnUnitInactiveSec=60s
+AccuracySec=5s
+Unit=seva-pravah-deploy.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,15 @@
+[Unit]
+Description=Deploy bhashitva/seva-pravah main to itsm.bhashitva.org
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/seva-pravah-deploy
+TimeoutStartSec=20min
+TimeoutStopSec=30s
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+UMask=0077
