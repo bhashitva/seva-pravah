@@ -130,28 +130,40 @@ SHA-256 file. Compiled output includes the Bhash and SQLite runtimes.
 
 `Browser regression tests` is a required dependency of **CI passed** on PRs and
 `main`, so a browser failure prevents merging and production deployment. The
-locked Playwright dependency runs Chromium against the compiled Bhash application
-and a disposable SQLite database on loopback ports 8765/8766. Production URLs,
+locked Playwright dependency runs desktop Chromium, Firefox and WebKit, plus
+Pixel 7 Chrome and iPhone 13 Safari emulation, against the compiled Bhash application.
+Each project uses its own disposable SQLite database and loopback server/ready
+port pair (8765/8766 through 8773/8774). Production URLs,
 accounts and credentials are not used; the server is never reused between runs.
 
 ```sh
 bash scripts/build.sh
 npm ci --ignore-scripts
-npx playwright install --with-deps chromium
+npx playwright install --with-deps chromium firefox webkit
 npm run test:browser
 ```
 
-On Windows, use `scripts/build.ps1` and `npx playwright install chromium`.
-`SEVA_TEST_JAR` can select an existing compiled JAR. Both fixture ports must be
+On Windows, use `scripts/build.ps1` and `npx playwright install chromium firefox webkit`.
+Use `npm run test:browser -- --project=firefox` (or another configured project name)
+to run just one project. `SEVA_TEST_JAR` can select an existing compiled JAR.
+The selected projects' fixture ports must be
 available. Browser tests cover invalid/inactive login, logout and session revocation,
 regular/agent/admin access, personal and team queues, search and filters,
 read-only/unassigned agents, self/teammate assignment, persisted history, pending
 approvals, closed tickets, cross-team rejection and concurrent assignment conflicts.
 Tests run with one worker and no automatic retries. Every test starts a fresh
 browser context; mutation scenarios use separate fixture tickets.
+The nine workflow scenarios run in all five projects. Three additional mobile
+checks cover portrait login, horizontal navigation, page overflow, responsive
+filters, inline assignment, ticket dialogs and landscape resizing: 51 checks in
+total. Mobile devices are emulated; these runs do not replace physical-device QA.
+CI runs one project per matrix job with `fail-fast: false`, so every result is
+reported. The existing **CI passed** gate requires the entire matrix to succeed.
+Responsive scenarios use separate fixture identities to avoid adding login traffic
+to the workflow scenarios' accounts; authentication rate limiting remains enabled.
 
 GitHub saves the HTML report, server log, and failure-only screenshots/traces as
-the `browser-results` artifact for seven days. Reports are also available locally
+the `browser-results-<project>` artifacts for seven days. Reports are also available locally
 under `test-results/browser-report/` with `npm run test:browser:report`. These
 artifacts contain only the disposable test accounts and records. Database files,
 browser output and `node_modules` are excluded from Git and Docker build contexts.

@@ -1,6 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const PASSWORD = 'Browser-Fixture-Only-2026!';
-const ORIGIN = 'http://127.0.0.1:8765';
+const { PASSWORD, openLogin, login, api, record, ticketRow } = require('./helpers.cjs');
 let pageErrors;
 
 test.beforeEach(async ({ page }) => {
@@ -9,38 +8,8 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(async () => { expect(pageErrors, 'No uncaught browser errors').toEqual([]); });
 
-async function login(page, username, view = 'my-tickets') {
-  await page.goto('/#' + view);
-  await page.getByRole('textbox', { name: 'उपयोगकर्ता नाम', exact: true }).fill(username);
-  await page.getByLabel('कूटशब्द', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'कार्यक्षेत्र खोलें →' }).click();
-  await expect(page.locator('#workspace')).toBeVisible();
-  await expect(page.locator('#sync-status')).toContainText('अद्यतन');
-}
-
-async function api(page, path, method = 'GET', data) {
-  const options = { method, headers: { Origin: ORIGIN } };
-  if (method !== 'GET') {
-    const session = await (await page.request.get('/session')).json();
-    options.headers['X-CSRF-Token'] = session.csrf;
-    options.data = data;
-  }
-  return page.request.fetch(path, options);
-}
-
-async function record(page, title) {
-  const response = await api(page, '/api/data');
-  expect(response.status()).toBe(200);
-  const data = await response.json();
-  const row = data.records.find(r => r.title === title);
-  expect(row, title).toBeTruthy();
-  return row;
-}
-
-const ticketRow = (page, title) => page.getByRole('row').filter({ has: page.getByRole('cell', { name: title, exact: true }) });
-
 test('login rejects wrong credentials and inactive accounts, then logout revokes access', async ({ page }) => {
-  await page.goto('/');
+  await openLogin(page);
   await page.getByRole('textbox', { name: 'उपयोगकर्ता नाम', exact: true }).fill('alice');
   await page.getByLabel('कूटशब्द', { exact: true }).fill('Incorrect-Fixture-Password');
   await page.getByRole('button', { name: 'कार्यक्षेत्र खोलें →' }).click();
@@ -174,9 +143,10 @@ test('pending work can be assigned without approval and closed tickets stay immu
   expect((await api(page, '/api/records/7/assignee', 'POST', { assignee: 'hr-agent', previous_assignee: 'ध्रुव' })).status()).toBe(422);
 });
 
-test('stale teammate assignment is rejected and queue refreshes to the saved representative', async ({ page, browser }) => {
+test('stale teammate assignment is rejected and queue refreshes to the saved representative', async ({ page, browser }, testInfo) => {
   await login(page, 'agent', 'team-tickets');
-  const other = await browser.newContext({ baseURL: ORIGIN });
+  const { viewport, screen, deviceScaleFactor, isMobile, hasTouch, userAgent, locale } = testInfo.project.use;
+  const other = await browser.newContext({ baseURL: new URL(page.url()).origin, viewport, screen, deviceScaleFactor, isMobile, hasTouch, userAgent, locale });
   try {
     const peer = await other.newPage();
     peer.on('pageerror', error => pageErrors.push(error.message));
