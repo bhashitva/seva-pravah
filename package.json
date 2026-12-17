@@ -4,9 +4,11 @@
   "private": true,
   "scripts": {
     "test:browser": "playwright test",
+    "test:accessibility": "playwright test tests/browser/accessibility.spec.cjs",
     "test:browser:report": "playwright show-report test-results/browser-report"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.66.0"
   }
 }

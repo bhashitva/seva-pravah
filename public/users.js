@@ -24,7 +24,7 @@ async function usersPage() {
     data.teams=result.teams;
     $('content').innerHTML=`<div class="metrics">${metric('कुल खाते',result.users.length,'♙','संगठन के उपयोगकर्ता')}${metric('सक्रिय खाते',result.users.filter(u=>u.active).length,'✓','प्रवेश की अनुमति')}${metric('व्यवस्थापक',result.users.filter(u=>u.active&&u.role==='admin').length,'◇','सक्रिय व्यवस्थापक')}${metric('निष्क्रिय खाते',result.users.filter(u=>!u.active).length,'◌','प्रवेश बंद है')}</div><section class="panel"><div class="panel-heading"><div><h3>उपयोगकर्ता और पहुँच</h3><p>सामान्य उपयोगकर्ता अपने टिकट देखेंगे। सेवा भूमिकाएँ अपनी टीम के टिकट भी सँभालेंगी। व्यवस्थापक सभी टिकट देख सकते हैं।</p></div><button id="create-team" class="secondary">＋ नई टीम</button></div><div class="toolbar"><input id="user-search" class="search" type="search" aria-label="उपयोगकर्ता खोजें" placeholder="नाम या उपयोगकर्ता नाम खोजें…"><select id="user-role-filter" aria-label="भूमिका से छाँटें"><option value="">सभी भूमिकाएँ</option>${Object.entries(userRoles).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('')}</select><select id="user-state-filter" aria-label="खाते की स्थिति"><option value="">सभी खाते</option><option value="active">सक्रिय</option><option value="inactive">निष्क्रिय</option></select></div><div id="users-table"></div></section><section class="panel"><div class="panel-heading"><h3>खाता गतिविधि इतिहास</h3><small>नवीनतम २०० बदलाव</small></div><div class="panel-body">${result.audit.map(a=>`<div class="activity"><span class="activity-dot"></span><div><p><strong>${esc(a.target)}</strong> · ${esc(a.action)}</p><small>${esc(a.actor)} · ${date(a.created)}</small></div></div>`).join('')||'<p class="empty">खातों के बदलाव यहाँ दिखाई देंगे।</p>'}</div></section>`;
     filterUsers();
-    $('create-team').onclick=()=>{$('team-form').reset();$('team-form-error').textContent='';$('team-dialog').showModal();};
+    $('create-team').onclick=()=>{$('team-form').reset();$('team-form-error').textContent='';showAccessibleDialog('team-dialog');};
     $('user-search').oninput=filterUsers;
     $('user-role-filter').onchange=filterUsers;
     $('user-state-filter').onchange=filterUsers;
@@ -47,13 +47,13 @@ function openUserEditor(username) {
   $('user-form-error').textContent='';
   $('user-fields').innerHTML=`<div class="field-row"><label>उपयोगकर्ता नाम<input name="username" autocomplete="off" maxlength="64" value="${esc(user.username)}" required ${existing?'readonly':''}></label><label>पूरा नाम<input name="display_name" maxlength="120" value="${esc(user.display_name)}" required></label></div>${!existing?'<label>प्रारंभिक कूटशब्द<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="1024" required><small>कम से कम १२ अक्षर। कूटशब्द सुरक्षित माध्यम से उपयोगकर्ता को दें।</small></label>':''}<div class="field-row"><label>भूमिका<select name="role">${Object.entries(userRoles).map(([key,value])=>`<option value="${key}" ${user.role===key?'selected':''}>${value.name}</option>`).join('')}</select></label><label>खाते की स्थिति<select name="active"><option value="true" ${user.active?'selected':''}>सक्रिय</option><option value="false" ${!user.active?'selected':''}>निष्क्रिय</option></select></label></div><label>सेवा टीम<select name="team"><option value="">कोई टीम नहीं</option>${(userData.teams||[]).map(t=>`<option value="${esc(t.name)}" ${user.team===t.name?'selected':''}>${esc(t.name)}</option>`).join('')}</select><small>टीम की पहुँच केवल सेवा भूमिकाओं को मिलती है। टीम न होने पर केवल अपने टिकट दिखेंगे।</small></label><fieldset class="permissions-fieldset"><legend>अनुमतियाँ</legend><p>भूमिका चुनने पर मानक अनुमतियाँ लागू होंगी। आवश्यकता के अनुसार विकल्प बदलें। हर अनुमति पर टिकट के स्वामित्व और टीम की जाँच भी लागू होती है।</p><div id="user-permissions">${permissionFields(user.role,user.permissions)}</div></fieldset><small class="account-change-note">खाता बदलने पर इस उपयोगकर्ता के सभी सत्र समाप्त होंगे। निष्क्रिय खाते प्रवेश नहीं कर सकते। अपना व्यवस्थापक अधिकार नहीं हटा सकते।</small>`;
   $('user-form').elements.role.onchange=e=>{const role=e.target.value;$('user-permissions').innerHTML=permissionFields(role,userRoles[role].permissions);};
-  $('user-dialog').showModal();
+  showAccessibleDialog('user-dialog');
 }
 function openUserPassword(username) {
   $('password-form').dataset.username=username;
   $('password-form').reset(); $('password-form-error').textContent='';
   $('password-target').textContent=username;
-  $('password-dialog').showModal();
+  showAccessibleDialog('password-dialog');
 }
 async function userSessionChanged(username) {
   if(username===session.user) {

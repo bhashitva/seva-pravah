@@ -7,8 +7,9 @@ and a production Docker build with health/revision checks. Chromium, Firefox,
 WebKit, Android Chrome emulation and iPhone Safari emulation browser tests
 also exercise login, roles, personal/team queues and ticket assignment against an
 isolated real Bhash server per project. Mobile projects also check portrait and
-landscape layouts, navigation, filters and dialog/assignment controls. The entire
-browser matrix is a required dependency of **CI passed**; any failure blocks both
+landscape layouts, navigation, filters and dialog/assignment controls. Every project
+also runs axe-core WCAG scans and keyboard/label/dialog-focus checks. The entire
+browser/accessibility matrix is a required dependency of **CI passed**; any failure blocks both
 merge and deployment. Reports and failure traces are saved as separate
 `browser-results-<project>` Actions artifacts. Configure `main` branch
 protection to require a PR and the **CI passed** check, with the branch up to date.

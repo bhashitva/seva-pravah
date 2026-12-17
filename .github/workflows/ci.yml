@@ -76,7 +76,7 @@ jobs:
           test "$(curl --fail --silent -H 'Host: itsm.bhashitva.org' http://127.0.0.1:8087/version)" = "$REVISION"
 
   browser:
-    name: Browser regression tests (${{ matrix.project }})
+    name: Browser and accessibility tests (${{ matrix.project }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -107,11 +107,11 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps ${{ matrix.engine }}
       - run: bash scripts/build.sh
-      - name: Login, roles, personal/team queues, assignment and responsive layouts
+      - name: Workflows, responsive layouts, axe scans and keyboard accessibility
         run: npm run test:browser -- --project=${{ matrix.project }}
         env:
           SEVA_TEST_JAR: build/seva.jar
-      - name: Save browser report, failure screenshots/traces and server log
+      - name: Save reports, axe JSON, failure screenshots/traces and server log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

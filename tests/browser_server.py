@@ -31,18 +31,23 @@ def seed():
         ('hr-agent','agent','मानव संसाधन',True,['records.write']),
         ('readonly','agent','सेवा डेस्क',True,[]),
         ('inactive','agent','सेवा डेस्क',False,['records.write']),
-        ('unassigned','agent','',True,['records.write'])]:
+        ('unassigned','agent','',True,['records.write']),
+        ('a11y-user','viewer','',True,['records.write']),
+        ('a11y-admin','admin','',True,['records.write','approvals.manage','assets.manage','users.manage'])]:
         body=dict(username=name,display_name=name,role=role,team=team,active=active,permissions=permissions,password=PASSWORD)
         assert admin.call('/api/users','POST',body)[0]==201
     sessions={name:login(name) for name in ['alice','bob','agent']}
     sessions['manager']=admin
+    sessions['a11y-user']=login('a11y-user')
     records=[('alice','मेरा नेटवर्क टिकट','incident'),('alice','मेरी कर्मचारी सेवा','hr'),
              ('bob','बॉब का निजी टिकट','incident'),('agent','एजेंट का अपना टिकट','incident'),
              ('agent','एजेंट का कर्मचारी अनुरोध','hr'),('manager','मानव संसाधन गोपनीय','hr'),
              ('manager','प्रतिनिधि आवंटन परीक्षण','incident'),('manager','एकसाथ आवंटन परीक्षण','incident'),
              ('manager','लंबित परिवर्तन आवंटन','change'),('manager','बंद टिकट परीक्षण','incident'),
              ('manager','मोबाइल आवंटन परीक्षण','hr'),
-             ('bob','मोबाइल कर्मचारी सेवा','hr')]
+             ('bob','मोबाइल कर्मचारी सेवा','hr'),
+             ('a11y-user','सुगम्यता का अपना टिकट','incident'),
+             ('manager','सुगम्यता आवंटन परीक्षण','incident')]
     for owner,title,kind in records:
         code,result=sessions[owner].call('/api/records','POST',dict(kind=kind,title=title,description=title,department='आईटी',priority='3',ci=''))
         assert code==201,(code,result)
