@@ -169,9 +169,9 @@ for live backups (copying only the database file in WAL mode is unsafe).
 
 ## Scope and limits
 
-Automatic deployment from `main` is provided by the VPS timer described in
+CI-gated deployment from merged PRs to `main` is provided by GitHub Actions and the VPS timer described in
 [`deploy/automatic/README.md`](deploy/automatic/README.md). It builds each new
-revision, checks a candidate container and the live HTTPS endpoint, and restores
+revision only after its merged-PR and exact-revision CI checks pass, checks a candidate container and the live HTTPS endpoint, and restores
 the previous image if deployment health checks fail.
 The deployment timer is enabled: new commits on `main` are checked automatically
 within approximately one minute, followed by build and health-check time.

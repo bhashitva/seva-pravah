@@ -86,6 +86,7 @@
                 अ.जोड़ो("GET","/session",प्रवेश); अ.जोड़ो("POST","/login",प्रवेश); अ.जोड़ो("POST","/logout",प्रवेश);
                 स्थिर सेवा: सेवाचालक = नया सेवाचालक(ड,म);
                 अ.जोड़ो("GET","/health",नया स्थिरपृष्ठ("ok","text/plain"));
+                अ.जोड़ो("GET","/version",नया स्थिरपृष्ठ(विन्यास.परिवेश("SEVA_REVISION","development"),"text/plain; charset=utf-8"));
                 अ.जोड़ो("GET","/api/data",नया अनुमतिचालक(ड,म,"",सेवा));
                 अ.जोड़ो("GET","/api/records/:id",नया अनुमतिचालक(ड,म,"",सेवा));
                 अ.जोड़ो("POST","/api/records/:id/team",नया अनुमतिचालक(ड,म,"users.manage",सेवा));

@@ -8,6 +8,8 @@ COPY src ./src
 RUN java -jar /tmp/bhash.jar compile . -o seva.jar
 
 FROM eclipse-temurin:21-jre
+ARG SEVA_REVISION=development
+ENV SEVA_REVISION=$SEVA_REVISION
 RUN groupadd --gid 10001 seva && useradd --uid 10001 --gid seva --no-create-home seva && mkdir -p /data && chown seva:seva /data
 WORKDIR /app
 COPY --from=build --chown=seva:seva --chmod=0444 /build/seva.jar ./seva.jar

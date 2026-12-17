@@ -1,4 +1,31 @@
-# Automatic deployment
+# CI-gated automatic deployment
+
+GitHub Actions runs `.github/workflows/ci.yml` on every PR targeting `main` and
+on every push to `main`. **CI passed** requires source checks, deployment-gate
+and rollback tests, Bhash compilation and authenticated HTTP integration tests,
+and a production Docker build with health/revision checks. Configure `main` branch
+protection to require a PR and the **CI passed** check, with the branch up to date.
+No production credentials are available to PR jobs. Actions are pinned by SHA.
+
+After merge, the resulting `main` commit runs CI again. The VPS polls as below,
+but `ci_gate.py` now requires all of the following before building or replacing
+anything: the exact current `main` SHA, a merged PR targeting this repository's
+`main` whose merge commit is that SHA, and the latest successful `push` run of
+`.github/workflows/ci.yml` for that exact SHA. API errors, rate limits, missing,
+cancelled, skipped, pending and failed runs all block deployment. Direct pushes
+without a merged PR are not deployed. Standard merge commits and squash merges
+work; do not force-push or manually recreate merge commits.
+
+`.github/workflows/deploy.yml` observes successful main CI and verifies the gate,
+then waits for HTTPS `/version` to equal the exact merged SHA, checks `/health`
+and application content, and reports the result in the GitHub **production**
+environment. Deployment is a pull-based pipeline: no inbound webhook, SSH secret
+or permanent GitHub deployment key is needed. Public GitHub metadata is read by
+the VPS without authentication; GitHub API unavailability delays deployment.
+
+Newer main commits supersede older pending ones. A superseded run can report a
+deployment failure rather than deploying old code over a newer release. Investigate
+failed production jobs and VPS logs; a green CI alone is not a successful deploy.
 
 The VPS checks the public `bhashitva/seva-pravah` repository's `main` branch every
 60 seconds after the previous check finishes. No GitHub secret, webhook endpoint,
@@ -17,7 +44,7 @@ revision is not retried every minute; push a fix or explicitly retry it. Image
 rollback does not undo database migrations. Changes requiring incompatible schema
 migrations need a separate migration and backup plan before merging to `main`.
 
-This deploys the latest `main` revision present when polling runs. Very rapid pushes
+This deploys the latest eligible `main` revision present when polling runs. Very rapid pushes
 can be coalesced into one deployment. Replacement briefly interrupts service and
 resets in-memory sessions. Keep `main` restricted to trusted maintainers: Dockerfile
 and application changes in this branch are code executed on the VPS.
@@ -39,7 +66,7 @@ systemctl start seva-pravah-deploy.service
 systemctl disable --now seva-pravah-deploy.timer
 ```
 
-The installer copies the runner, service and timer outside the checkout. Future
+The installer copies the runner, CI gate, service and timer outside the checkout. Future
 changes to these installer files require an explicit reinstall; ordinary application
 changes deploy automatically. The runtime Compose configuration is fixed at
 `/opt/seva-flow/compose.autodeploy.yaml`, so repository changes cannot accidentally
