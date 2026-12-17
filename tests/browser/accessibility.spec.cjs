@@ -14,7 +14,9 @@ async function scan(page, testInfo, name) {
   expect(result.violations.map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.map(n => ({ target: n.target, summary: n.failureSummary })) }))).toEqual([]);
 }
 
-async function tabTo(page, locator, backwards=false) {
+async function tabTo(page, locator, backwards) {
+  // Follow document order in either direction without depending on browser-chrome wraparound.
+  if(backwards===undefined)backwards=await locator.evaluate(el=>!!(document.activeElement.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_PRECEDING));
   const visited=new Set();
   for(let count=0;count<90;count++) {
     if(await locator.evaluate(el=>el===document.activeElement))return;
