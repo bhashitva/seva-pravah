@@ -1,0 +1,8 @@
+.tooling/
+build/
+data/
+*.db
+*.db-*
+.env
+__pycache__/
+test-results/
