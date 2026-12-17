@@ -77,6 +77,8 @@ Automatic deployment from `main` is provided by the VPS timer described in
 [`deploy/automatic/README.md`](deploy/automatic/README.md). It builds each new
 revision, checks a candidate container and the live HTTPS endpoint, and restores
 the previous image if deployment health checks fail.
+The deployment timer is enabled: new commits on `main` are checked automatically
+within approximately one minute, followed by build and health-check time.
 
 This release provides fixed workflow rules, not a visual workflow editor.
 It does not include generative AI, real monitoring/discovery, SSO/MFA, integrations,
