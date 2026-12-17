@@ -12,6 +12,21 @@
 फलन टीमजाँच(ड: डेटाबेस, टीम: पाठ) -> शून्य {
     संसाधन (क: कथन = ड.तैयार("SELECT name FROM teams WHERE name=?")) { क.पाठरखो(१,टीम); यदि (!क.अगला()) { फेंको नया वेबत्रुटि(४२२,"मान्य टीम चुनें।"); } }
 }
+// Alias a is the prospective assignee, never the requesting account.
+फलन प्रतिनिधिशर्त() -> पाठ {
+    लौटाओ "a.active=1 AND a.role IN ('agent','approver','asset_manager','admin') AND EXISTS (SELECT 1 FROM user_permissions p WHERE p.username=a.username AND p.permission='records.write')";
+}
+फलन प्रतिनिधिजाँच(ड: डेटाबेस, पहचान: पाठ, नाम: पाठ) -> शून्य {
+    संसाधन (क: कथन = ड.तैयार("SELECT 1 FROM account_settings a JOIN account_teams m ON m.username=a.username JOIN record_teams t ON t.team=m.team WHERE t.record_id=? AND a.username=? AND "+प्रतिनिधिशर्त())) {
+        क.पाठरखो(१,पहचान); क.पाठरखो(२,नाम); यदि (!क.अगला()) { फेंको नया वेबत्रुटि(४२२,"टिकट की टीम का सक्रिय सेवा प्रतिनिधि चुनें। अभिलेख प्रबंधन अनुमति आवश्यक है।"); }
+    }
+}
+फलन टीमप्रतिनिधि(ड: डेटाबेस, नाम: पाठ) -> सूची<सर्ववस्तु> {
+    स्थिर फल: सूची<सर्ववस्तु> = नया सूची<सर्ववस्तु>();
+    संसाधन (क: कथन = ड.तैयार("SELECT a.username,a.display_name,m.team FROM account_settings a JOIN account_teams m ON m.username=a.username JOIN account_settings actor ON actor.username=? AND actor.active=1 WHERE "+प्रतिनिधिशर्त()+" AND EXISTS (SELECT 1 FROM user_permissions p WHERE p.username=actor.username AND p.permission='records.write') AND (actor.role='admin' OR (actor.role IN ('agent','approver','asset_manager') AND m.team=(SELECT team FROM account_teams WHERE username=actor.username))) ORDER BY m.team,a.display_name,a.username")) {
+        क.पाठरखो(१,नाम); जबतक (क.अगला()) { स्थिर व: मानचित्र<पाठ,सर्ववस्तु> = नया मानचित्र<पाठ,सर्ववस्तु>(); व["username"]=क.पाठलो(०); व["display_name"]=क.पाठलो(१); व["team"]=क.पाठलो(२); फल.जोड़ो(व); }
+    } लौटाओ फल;
+}
 // Every ticket query uses this predicate, with r always the records alias.
 // Ownership allows reading; service actions also require explicit team membership.
 फलन दृश्यशर्त() -> पाठ {

@@ -89,6 +89,7 @@
                 अ.जोड़ो("GET","/api/data",नया अनुमतिचालक(ड,म,"",सेवा));
                 अ.जोड़ो("GET","/api/records/:id",नया अनुमतिचालक(ड,म,"",सेवा));
                 अ.जोड़ो("POST","/api/records/:id/team",नया अनुमतिचालक(ड,म,"users.manage",सेवा));
+                अ.जोड़ो("POST","/api/records/:id/assignee",नया अनुमतिचालक(ड,म,"records.write",सेवा));
                 अ.जोड़ो("POST","/api/records",नया अनुमतिचालक(ड,म,"records.write",सेवा));
                 अ.जोड़ो("PUT","/api/records/:id",नया अनुमतिचालक(ड,म,"records.write",सेवा));
                 अ.जोड़ो("POST","/api/comments/:id",नया अनुमतिचालक(ड,म,"records.write",सेवा));

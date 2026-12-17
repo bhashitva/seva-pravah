@@ -54,6 +54,7 @@
             व["assets"]=पंक्तियाँ(ड,"SELECT id,name,kind,owner,status FROM assets ORDER BY name LIMIT 2000",नया सूची<पाठ>{"id","name","kind","owner","status"});
             व["relations"]=पंक्तियाँ(ड,"SELECT source,target FROM relations LIMIT 4000",नया सूची<पाठ>{"source","target"});
             व["teams"]=पंक्तियाँ(ड,"SELECT name FROM teams ORDER BY name",नया सूची<पाठ>{"name"});
+            व["team_members"]=टीमप्रतिनिधि(ड,नाम);
             व["approvals"]=दृश्यपंक्तियाँ(ड,"SELECT CAST(a.record_id AS TEXT),a.status,a.reviewer,a.reason FROM approvals a JOIN records r ON r.id=a.record_id WHERE "+सीमा+" ORDER BY r.id DESC LIMIT 2000",नया सूची<पाठ>{"record_id","status","reviewer","reason"},नाम,पहचानफिल्टर);
             व["comments"]=दृश्यपंक्तियाँ(ड,"SELECT CAST(c.record_id AS TEXT),c.author,c.text,c.created FROM comments c JOIN records r ON r.id=c.record_id WHERE "+सीमा+" ORDER BY c.id DESC LIMIT 4000",नया सूची<पाठ>{"record_id","author","text","created"},नाम,पहचानफिल्टर);
             व["audit"]=दृश्यपंक्तियाँ(ड,"SELECT CAST(a.record_id AS TEXT),a.actor,a.action,a.created FROM audit a JOIN records r ON r.id=a.record_id WHERE "+सीमा+" ORDER BY a.id DESC LIMIT 4000",नया सूची<पाठ>{"record_id","actor","action","created"},नाम,पहचानफिल्टर);
@@ -75,6 +76,22 @@
         }
         यदि (अ.पथमान.है("id")) {
             स्थिर पहचान: पाठ = पहचानफिल्टर;
+            यदि (पाठ्य.अंत(अ.पथ,"/assignee")) {
+                स्थिर प्रतिनिधि: पाठ = क्षेत्र(मूल,"assignee",२५६); स्थिर अपेक्षित: पाठ = क्षेत्र(मूल,"previous_assignee",२५६);
+                यदि (मूल.है("team") || मूल.है("status")) { फेंको नया वेबत्रुटि(४२२,"इस विकल्प से केवल प्रतिनिधि बदलें।"); }
+                संसाधन (ल: लेनदेन = ड.लेनदेन()) {
+                    अभिलेखसँभालो(ड,नाम,पहचान); प्रतिनिधिजाँच(ड,पहचान,प्रतिनिधि);
+                    संसाधन (क: कथन = ड.तैयार("SELECT assignee,status FROM records WHERE id=?")) {
+                        क.पाठरखो(१,पहचान); क.अगला();
+                        यदि (क.पाठलो(१)=="closed") { फेंको नया वेबत्रुटि(४०९,"बंद टिकट का प्रतिनिधि नहीं बदला जा सकता।"); }
+                        यदि (क.पाठलो(०)!=अपेक्षित) { फेंको नया वेबत्रुटि(४०९,"प्रतिनिधि बदल चुका है। ताज़ा करें और फिर चुनें।"); }
+                    }
+                    यदि (प्रतिनिधि!=अपेक्षित) {
+                        संसाधन (क: कथन = ड.तैयार("UPDATE records SET assignee=?,updated=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?")) { क.पाठरखो(१,प्रतिनिधि); क.पाठरखो(२,पहचान); क.चलाओ(); }
+                        यह.लेखा(पहचान,नाम,"प्रतिनिधि बदला: "+अपेक्षित+" → "+प्रतिनिधि);
+                    } ल.सहेजो();
+                } लौटाओ वेब.पाठउत्तर(२०४,"");
+            }
             यदि (पाठ्य.अंत(अ.पथ,"/team")) {
                 यदि (!व्यवस्थापकहै(ड,नाम)) { फेंको नया वेबत्रुटि(४०३,"केवल व्यवस्थापक टिकट की टीम बदल सकते हैं।"); }
                 स्थिर टीम: पाठ = क्षेत्र(मूल,"team",१२०); टीमजाँच(ड,टीम);
@@ -103,6 +120,7 @@
             स्थिर स्थिति: पाठ = क्षेत्र(मूल,"status",४०); स्थिर प्रतिनिधि: पाठ = क्षेत्र(मूल,"assignee",१२०);
             यदि (!मान्यविकल्प(स्थिति,नया सूची<पाठ>{"new","in_progress","on_hold","resolved","closed"})) { फेंको नया वेबत्रुटि(४२२,"अमान्य स्थिति।"); }
             संसाधन (ल: लेनदेन = ड.लेनदेन()) {
+                संसाधन (क: कथन = ड.तैयार("SELECT assignee FROM records WHERE id=?")) { क.पाठरखो(१,पहचान); क.अगला(); यदि (क.पाठलो(०)!=प्रतिनिधि) { प्रतिनिधिजाँच(ड,पहचान,प्रतिनिधि); } }
                 संसाधन (क: कथन = ड.तैयार("SELECT status FROM approvals WHERE record_id=?")) { क.पाठरखो(१,पहचान); यदि (क.अगला() && क.पाठलो(०)!="approved") { फेंको नया वेबत्रुटि(४०९,"पहले स्वीकृति आवश्यक है।"); } }
                 संसाधन (क: कथन = ड.तैयार("SELECT status FROM records WHERE id=?")) { क.पाठरखो(१,पहचान); क.अगला(); स्थिर पुरानी: पाठ = क.पाठलो(०); यदि (पुरानी=="closed" || (स्थिति=="closed" && पुरानी!="resolved")) { फेंको नया वेबत्रुटि(४०९,"बंद करने से पहले समाधान आवश्यक है। बंद अभिलेख बदला नहीं जा सकता।"); } }
                 संसाधन (क: कथन = ड.तैयार("UPDATE records SET status=?,assignee=?,updated=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?")) { क.पाठरखो(१,स्थिति); क.पाठरखो(२,प्रतिनिधि); क.पाठरखो(३,पहचान); क.चलाओ(); }

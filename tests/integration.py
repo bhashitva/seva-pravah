@@ -111,7 +111,7 @@ class WorkflowIntegration(unittest.TestCase):
         code,r=agent.call('/api/records','POST',record)
         self.assertEqual(code,201)
         rid=r['id']
-        update={'status':'resolved','assignee':'संचालन दल'}
+        update={'status':'resolved','assignee':'agent'}
         self.assertEqual(agent.call('/api/records/'+rid,'PUT',update)[0],409)
         decision={'status':'approved','reason':'परीक्षण और वापसी योजना की समीक्षा पूरी।'}
         self.assertEqual(agent.call('/api/approvals/'+rid,'POST',decision)[0],403)

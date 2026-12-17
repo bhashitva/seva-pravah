@@ -84,7 +84,7 @@ class RecordAccess(unittest.TestCase):
         forged={'kind':'incident','title':'forged','description':'x','department':'IT','priority':'3','ci':'','team':'सेवा डेस्क'}
         self.assertEqual(alice.call('/api/records','POST',forged)[0],403)
         self.assertEqual(service.call('/api/records/'+alice_id,'PUT',{'status':'in_progress','assignee':'agent','team':'मानव संसाधन'})[0],422)
-        self.assertEqual(service.call('/api/records/'+alice_id,'PUT',{'status':'in_progress','assignee':'मानव संसाधन'})[0],204)
+        self.assertEqual(service.call('/api/records/'+alice_id,'PUT',{'status':'in_progress','assignee':'मानव संसाधन'})[0],422)
         self.assertEqual(self.visible(hr)[0],{hr_id})
         self.assertEqual(self.visible(service)[0],{alice_id,bob_id,service_change,own_other_team})
         detail=self.visible(service,'/api/records/'+alice_id)[1]

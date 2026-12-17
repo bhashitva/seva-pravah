@@ -79,6 +79,20 @@ assignee text is separate from the team and cannot expand access. Legacy assignm
 labels are imported once as initial team names; administrators can review and
 reassign those tickets without changing their ownership or history.
 
+In **टीम के टिकट**, use **मुझे सौंपें** to take a ticket or select an active
+team representative and click **सौंपें**. Eligible recipients have a service role
+(agent, approver, asset manager or administrator), explicit membership in that
+ticket's team, and `records.write` permission. Regular, inactive, unassigned and
+read-only accounts are excluded. Agents receive only their team's minimal roster
+(username, display name and team); administrators receive eligible members across
+teams. Regular users receive no roster.
+Assignment changes only the representative, never ticket ownership, team, status
+or approval. Pending approval tickets can be allocated; closed tickets remain
+immutable. The API validates current membership and the previous assignee, rejects
+stale changes, and records successful changes in ticket history. Changing an
+assignee through the detail update API uses the same recipient validation.
+Unchanged legacy assignment labels remain usable when updating ticket status.
+
 List responses, direct ticket requests, comments, approval details, audit history,
 dashboard totals and CSV exports all use the same server-filtered ticket scope.
 Hidden ticket IDs return the same 404 response as nonexistent tickets. Ticket
@@ -116,6 +130,7 @@ SHA-256 file. Compiled output includes the Bhash and SQLite runtimes.
 python tests/integration.py
 python tests/users.py
 python tests/record_access.py
+python -m unittest discover -s tests -p assignment.py
 node --check public/app.js
 node --check public/users.js
 ```

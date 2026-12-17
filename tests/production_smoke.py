@@ -15,6 +15,9 @@ with urllib.request.urlopen(origin, timeout=30) as reply:
     print('HTTPS, certificate validation, page content and CSP: PASS')
 with urllib.request.urlopen(origin+'/users.js', timeout=30) as reply:
     assert reply.status==200 and 'उपयोगकर्ता प्रशासन' in reply.read().decode()
+with urllib.request.urlopen(origin+'/app.js', timeout=30) as reply:
+    script=reply.read().decode()
+    assert 'function assignFromQueue' in script and 'मुझे सौंपें' in script
 client=Client(origin)
 assert client.call('/health')[0]==200
 assert client.call('/api/data')[0]==401
@@ -27,6 +30,8 @@ code,data=client.call('/api/data')
 assert code==200 and data['admin'] is True
 assert 'users.manage' in data['permissions']
 assert data['role']=='admin' and isinstance(data['teams'],list)
+assert isinstance(data['team_members'],list)
+assert all(set(member)=={'username','display_name','team'} for member in data['team_members'])
 assert all(record['team'] for record in data['records'])
 visible_ids={str(record['id']) for record in data['records']}
 for collection in ('comments','approvals','audit'):
