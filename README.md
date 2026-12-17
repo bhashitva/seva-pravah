@@ -54,6 +54,16 @@ cases and database compatibility. It does not restore permissions removed later.
 
 ## Record-level permissions / टिकट की पहुँच
 
+The sidebar provides **मेरे टिकट** (`#my-tickets`) for tickets created by the
+signed-in account across all workflows, and **टीम के टिकट** (`#team-tickets`)
+for service roles' assigned team. Administrators can select a team in that view.
+Regular users see only the personal shortcut; service accounts without a team
+see guidance to contact an administrator. Each view includes total, active,
+approval-pending and resolved counts, type/status/priority filters, search and
+CSV export of the filtered rows. Counts describe the loaded view before filters.
+These views narrow the records already authorized by the Bhash API; they do not
+grant any additional access. The existing list-size limits below still apply.
+
 In **उपयोगकर्ता प्रबंधन**, use **＋ नई टीम** to create a service team and
 **संपादित करें → सेवा टीम** to assign each agent, approver or asset manager.
 Existing accounts are not automatically assigned to a team. A service account
