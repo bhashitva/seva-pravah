@@ -3,7 +3,9 @@ const PASSWORD = 'Browser-Fixture-Only-2026!';
 
 async function openLogin(page, path = '/') {
   const session = page.waitForResponse(response => new URL(response.url()).pathname === '/session' && response.request().method() === 'GET');
-  await page.goto(path);
+  const navigation = await page.goto(path);
+  // Hash-only navigation does not bootstrap a new session; explicitly reload it.
+  if (!navigation) await page.reload();
   expect((await session).status()).toBe(200);
   await (await session).finished();
 }
