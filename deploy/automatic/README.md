@@ -3,11 +3,14 @@
 GitHub Actions runs `.github/workflows/ci.yml` on every PR targeting `main` and
 on every push to `main`. **CI passed** requires source checks, deployment-gate
 and rollback tests, Bhash compilation and authenticated HTTP integration tests,
-and a production Docker build with health/revision checks. Chromium browser tests
+and a production Docker build with health/revision checks. Chromium, Firefox,
+WebKit, Android Chrome emulation and iPhone Safari emulation browser tests
 also exercise login, roles, personal/team queues and ticket assignment against an
-isolated real Bhash server. The browser job is a required dependency of **CI passed**;
-its failure blocks both merge and deployment. Reports and failure traces are saved
-as the `browser-results` Actions artifact. Configure `main` branch
+isolated real Bhash server per project. Mobile projects also check portrait and
+landscape layouts, navigation, filters and dialog/assignment controls. The entire
+browser matrix is a required dependency of **CI passed**; any failure blocks both
+merge and deployment. Reports and failure traces are saved as separate
+`browser-results-<project>` Actions artifacts. Configure `main` branch
 protection to require a PR and the **CI passed** check, with the branch up to date.
 No production credentials are available to PR jobs. Actions are pinned by SHA.
 

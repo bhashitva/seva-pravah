@@ -1,5 +1,6 @@
 """Disposable loopback-only Bhash fixture for Playwright; never uses production data."""
 from http.server import BaseHTTPRequestHandler, HTTPServer
+import argparse
 import os
 from pathlib import Path
 import signal
@@ -39,7 +40,9 @@ def seed():
              ('bob','बॉब का निजी टिकट','incident'),('agent','एजेंट का अपना टिकट','incident'),
              ('agent','एजेंट का कर्मचारी अनुरोध','hr'),('manager','मानव संसाधन गोपनीय','hr'),
              ('manager','प्रतिनिधि आवंटन परीक्षण','incident'),('manager','एकसाथ आवंटन परीक्षण','incident'),
-             ('manager','लंबित परिवर्तन आवंटन','change'),('manager','बंद टिकट परीक्षण','incident')]
+             ('manager','लंबित परिवर्तन आवंटन','change'),('manager','बंद टिकट परीक्षण','incident'),
+             ('manager','मोबाइल आवंटन परीक्षण','hr'),
+             ('bob','मोबाइल कर्मचारी सेवा','hr')]
     for owner,title,kind in records:
         code,result=sessions[owner].call('/api/records','POST',dict(kind=kind,title=title,description=title,department='आईटी',priority='3',ci=''))
         assert code==201,(code,result)
@@ -61,6 +64,12 @@ def stop(*args):raise SystemExit(0)
 
 
 def main():
+    global ORIGIN
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--port',type=int,default=8765)
+    port=parser.parse_args().port
+    if port not in [8765,8767,8769,8771,8773]:raise ValueError('Only reserved browser-fixture ports are allowed')
+    ORIGIN=f'http://127.0.0.1:{port}'
     os.chdir(ROOT)
     (ROOT/'test-results').mkdir(exist_ok=True)
     signal.signal(signal.SIGTERM,stop)
@@ -69,8 +78,8 @@ def main():
         db=Path(folder)/'fixture.db'
         env=dict(os.environ,BHASH_INITIAL_PASSWORD=PASSWORD)
         subprocess.run(['java','-jar',APP_JAR,f'--db={db}','--init-user=manager','--role=admin'],env=env,check=True,capture_output=True)
-        with (ROOT/'test-results/browser-server.log').open('wb') as log:
-            server=subprocess.Popen(['java','-jar',APP_JAR,f'--db={db}','--port=8765','--host=127.0.0.1','--local=true'],stdout=log,stderr=subprocess.STDOUT)
+        with (ROOT/f'test-results/browser-server-{port}.log').open('wb') as log:
+            server=subprocess.Popen(['java','-jar',APP_JAR,f'--db={db}',f'--port={port}','--host=127.0.0.1','--local=true'],stdout=log,stderr=subprocess.STDOUT)
             try:
                 for _ in range(100):
                     if server.poll() is not None:raise RuntimeError('Fixture server exited; see browser-server.log')
@@ -80,8 +89,8 @@ def main():
                     time.sleep(.1)
                 else:raise RuntimeError('Fixture server did not start')
                 seed()
-                print('Disposable browser fixture ready on loopback',flush=True)
-                with HTTPServer(('127.0.0.1',8766),Ready) as ready:ready.serve_forever()
+                print(f'Disposable browser fixture ready on loopback port {port}',flush=True)
+                with HTTPServer(('127.0.0.1',port+1),Ready) as ready:ready.serve_forever()
             finally:
                 if server.poll() is None:server.terminate()
                 server.wait(timeout=20)
