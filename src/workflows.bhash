@@ -41,7 +41,7 @@
     सार्वजनिक फलन संभालो(अ: वेबअनुरोध) -> वेबउत्तर {
         स्थिर स: सत्र = म.अधिकृत(अ,"");
         यदि (अ.विधि=="GET") {
-            स्थिर व: मानचित्र<पाठ,सर्ववस्तु> = नया मानचित्र<पाठ,सर्ववस्तु>(); व["admin"] = स.भूमिकाहै("admin");
+            स्थिर व: मानचित्र<पाठ,सर्ववस्तु> = नया मानचित्र<पाठ,सर्ववस्तु>(); व["admin"] = अनुमतिहै(ड,स.उपयोगकर्ता(),"users.manage"); व["permissions"]=अनुमतियाँ(ड,स.उपयोगकर्ता());
             व["records"] = पंक्तियाँ(ड,"SELECT CAST(id AS TEXT),kind,title,description,priority,status,assignee,department,COALESCE(ci,''),creator,created,updated FROM records ORDER BY id DESC LIMIT 2000",नया सूची<पाठ>{"id","kind","title","description","priority","status","assignee","department","ci","creator","created","updated"});
             व["assets"] = पंक्तियाँ(ड,"SELECT id,name,kind,owner,status FROM assets ORDER BY name LIMIT 2000",नया सूची<पाठ>{"id","name","kind","owner","status"});
             व["relations"] = पंक्तियाँ(ड,"SELECT source,target FROM relations LIMIT 4000",नया सूची<पाठ>{"source","target"});

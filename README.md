@@ -10,15 +10,46 @@ This is a working initial product, not a complete replica of ServiceNow.
 
 - Incidents, problems, changes, service requests, HR, security, customer and procurement cases.
 - Search, status/priority filters, CSV export, comments and immutable audit entries.
-- Change/procurement approval gates enforced in Bhash; admin-only approval decisions.
+- Change/procurement approval gates enforced in Bhash with explicit approval permissions.
 - SQLite CMDB assets, directed dependencies and transitive impact views.
 - Service catalog, built-in knowledge articles and documented routing rules.
 - PBKDF2 password hashing, session rotation, CSRF and Origin validation, secure production cookies.
+- Devanagari account administration: create/edit users, role presets, permission grants,
+  activation/deactivation, password resets and account audit history.
 
-All signed-in users are service agents with access to all organizational cases.
-The `reader` role can create and update cases; `admin` additionally manages assets,
-dependencies and approvals. Do not use this release for segregated confidential HR
-or customer records. There is no multi-tenant isolation or requester-only access.
+All active signed-in users can read organizational cases. Roles provide starting
+permission sets; administrators can adjust record, approval and asset permissions.
+User administration is reserved for the administrator role. This release does not
+provide record-level segregation or multi-tenant isolation.
+
+## User management / उपयोगकर्ता प्रबंधन
+
+Sign in as an administrator and open **उपयोगकर्ता प्रबंधन** in the sidebar.
+Use **＋ नया उपयोगकर्ता** to choose a username, display name, initial password,
+role, permissions and account status. Usernames are immutable and case-sensitive;
+Devanagari usernames are supported. Accounts can be deactivated and reactivated;
+historical records and account audit entries remain intact.
+
+| Role | Default permissions |
+| --- | --- |
+| दर्शक / viewer | Read organizational cases |
+| सेवा प्रतिनिधि / agent | Read, create and update cases; add comments |
+| स्वीकृतिदाता / approver | Agent permissions plus approval decisions |
+| संपत्ति प्रबंधक / asset_manager | Agent permissions plus CMDB management |
+| व्यवस्थापक / admin | All permissions, including account administration |
+
+Select a role to apply its defaults, then adjust the permission checkboxes.
+Administrators always retain all permissions. Changes to an account's profile,
+role, permissions, active status or password revoke every session for that account.
+An administrator cannot deactivate or demote their own account; at least one
+active administrator must remain. Use **कूटशब्द बदलें** to set a new password
+with at least 12 characters. Password values and hashes are never returned by
+the account API or included in audit history. Deliver initial/reset passwords
+through a private channel.
+
+Existing `admin` accounts keep full access. Existing `reader` accounts migrate to
+the agent preset. The migration adds tables and preserves existing password hashes,
+cases and database compatibility. It does not restore permissions removed later.
 
 ## Build and run locally (PowerShell, JDK 17+)
 
@@ -42,12 +73,17 @@ SHA-256 file. Compiled output includes the Bhash and SQLite runtimes.
 
 ```powershell
 python tests/integration.py
+python tests/users.py
 node --check public/app.js
+node --check public/users.js
 ```
 
 Integration checks run an isolated compiled Bhash server and exercise real HTTP,
 authentication, CSRF, roles, all eight case types, approvals, invalid inputs,
 comments, audit history, restart persistence and SQLite integrity.
+Account tests also verify per-permission API access, Unicode usernames, duplicate
+and invalid inputs, session revocation, password reset, deactivation, administrator
+lockout protection and migration persistence.
 
 ## Deployment
 

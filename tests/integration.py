@@ -15,6 +15,7 @@ import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
+APP_JAR = os.environ.get('SEVA_TEST_JAR', 'build/seva.jar')
 
 
 class Client:
@@ -52,7 +53,7 @@ class WorkflowIntegration(unittest.TestCase):
         cls.password = secrets.token_urlsafe(24)
         for user, role in [('manager','admin'), ('agent','reader')]:
             env = dict(os.environ, BHASH_INITIAL_PASSWORD=cls.password)
-            subprocess.run(['java','-jar','build/seva.jar',f'--db={cls.db}',f'--init-user={user}',f'--role={role}'], cwd=ROOT,env=env,check=True,capture_output=True)
+            subprocess.run(['java','-jar',APP_JAR,f'--db={cls.db}',f'--init-user={user}',f'--role={role}'], cwd=ROOT,env=env,check=True,capture_output=True)
         with socket.socket() as s:
             s.bind(('127.0.0.1',0))
             cls.port=s.getsockname()[1]
@@ -63,7 +64,7 @@ class WorkflowIntegration(unittest.TestCase):
     def start(cls):
         cls.log_path=Path(cls.temp.name)/'server.log'
         cls.log=cls.log_path.open('wb')
-        cls.process=subprocess.Popen(['java','-jar','build/seva.jar',f'--db={cls.db}',f'--port={cls.port}','--local=true'],cwd=ROOT,stdout=cls.log,stderr=subprocess.STDOUT)
+        cls.process=subprocess.Popen(['java','-jar',APP_JAR,f'--db={cls.db}',f'--port={cls.port}','--local=true'],cwd=ROOT,stdout=cls.log,stderr=subprocess.STDOUT)
         for _ in range(100):
             if cls.process.poll() is not None:
                 raise RuntimeError(cls.log_path.read_text(errors='replace'))
