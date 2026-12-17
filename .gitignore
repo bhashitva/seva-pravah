@@ -6,4 +6,6 @@ data/
 .env
 __pycache__/
 test-results/
+node_modules/
+playwright-report/
 .hostinger/*.local.json

@@ -5,3 +5,5 @@ data
 .env
 test-results
 tests
+node_modules
+playwright-report
