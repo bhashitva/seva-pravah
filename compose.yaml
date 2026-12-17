@@ -1,0 +1,22 @@
+services:
+  seva-flow:
+    build: .
+    restart: unless-stopped
+    volumes:
+      - seva-data:/data
+    networks:
+      - proxy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      - "127.0.0.1:8087:8087"
+    mem_limit: 768m
+    cpus: 1.0
+volumes:
+  seva-data:
+networks:
+  proxy:
+    external: true
+    name: bhash-playground_public

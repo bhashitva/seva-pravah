@@ -1,0 +1,21 @@
+[Unit]
+Description=Seva Flow Bhash workflow application
+After=network.target
+
+[Service]
+Type=simple
+User=seva-flow
+Group=seva-flow
+WorkingDirectory=/opt/seva-flow
+ExecStart=/usr/bin/java -Xms64m -Xmx512m -jar /opt/seva-flow/build/seva.jar --db=/var/lib/seva-flow/seva.db --port=8087 --origin=https://REPLACE_WITH_DOMAIN
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/seva-flow
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

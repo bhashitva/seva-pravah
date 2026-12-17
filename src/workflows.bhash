@@ -1,0 +1,105 @@
+आयात मानक.वेब; आयात मानक.वेबचालक; आयात मानक.वेबअनुरोध; आयात मानक.वेबउत्तर; आयात मानक.वेबत्रुटि;
+आयात मानक.डेटाबेस; आयात मानक.कथन; आयात मानक.लेनदेन; आयात मानक.सत्र; आयात मानक.सत्रप्रबंधक; आयात मानक.पाठ्य;
+
+फलन योजनाबनाओ(ड: डेटाबेस) -> शून्य {
+    एसक्यूएल(ड,"PRAGMA foreign_keys=ON");
+    संसाधन (क: कथन = ड.तैयार("PRAGMA journal_mode=WAL")) { क.अगला(); }
+    एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS assets(id TEXT PRIMARY KEY,name TEXT NOT NULL,kind TEXT NOT NULL,owner TEXT NOT NULL,status TEXT NOT NULL)");
+    एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS records(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,title TEXT NOT NULL,description TEXT NOT NULL,priority TEXT NOT NULL,status TEXT NOT NULL,assignee TEXT NOT NULL,department TEXT NOT NULL,ci TEXT REFERENCES assets(id),creator TEXT NOT NULL,created TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),updated TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')))");
+    एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS approvals(record_id INTEGER PRIMARY KEY REFERENCES records(id),status TEXT NOT NULL DEFAULT 'pending',reviewer TEXT NOT NULL DEFAULT '',reason TEXT NOT NULL DEFAULT '')");
+    एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY,record_id INTEGER NOT NULL REFERENCES records(id),author TEXT NOT NULL,text TEXT NOT NULL,created TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')))");
+    एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,record_id INTEGER NOT NULL REFERENCES records(id),actor TEXT NOT NULL,action TEXT NOT NULL,created TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')))");
+    एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS relations(source TEXT REFERENCES assets(id),target TEXT REFERENCES assets(id),PRIMARY KEY(source,target),CHECK(source<>target))");
+}
+फलन वस्तुलो(अ: वेबअनुरोध) -> मानचित्र<पाठ,सर्ववस्तु> {
+    स्थिर मूल: सर्ववस्तु = अ.जेसनलो();
+    यदि (!प्रकारहै<मानचित्र<पाठ,सर्ववस्तु>>(मूल)) { फेंको नया वेबत्रुटि(४२२,"JSON वस्तु आवश्यक है।"); }
+    लौटाओ परिवर्तित<मानचित्र<पाठ,सर्ववस्तु>>(मूल);
+}
+फलन क्षेत्र(म: मानचित्र<पाठ,सर्ववस्तु>, नाम: पाठ, सीमा: पूर्णांक) -> पाठ {
+    यदि (!म.है(नाम) || !प्रकारहै<पाठ>(म[नाम])) { फेंको नया वेबत्रुटि(४२२,"आवश्यक पाठ क्षेत्र: "+नाम); }
+    स्थिर व: पाठ = पाठ्य.छाँटो(परिवर्तित<पाठ>(म[नाम]));
+    यदि (पाठ्य.लंबाई(व)>सीमा) { फेंको नया वेबत्रुटि(४२२,"क्षेत्र बहुत लंबा है: "+नाम); } लौटाओ व;
+}
+फलन मान्यविकल्प(व: पाठ, सूचीमान: सूची<पाठ>) -> तार्किक { प्रत्येक (सूचीमान में अ: पाठ) { यदि (अ==व) { लौटाओ सत्य; } } लौटाओ असत्य; }
+फलन पंक्तियाँ(ड: डेटाबेस, एस: पाठ, नाम: सूची<पाठ>) -> सूची<सर्ववस्तु> {
+    स्थिर फल: सूची<सर्ववस्तु> = नया सूची<सर्ववस्तु>();
+    संसाधन (क: कथन = ड.तैयार(एस)) { जबतक (क.अगला()) {
+        स्थिर म: मानचित्र<पाठ,सर्ववस्तु> = नया मानचित्र<पाठ,सर्ववस्तु>(); मान ग: पूर्णांक = ०;
+        प्रत्येक (नाम में न: पाठ) { म[न] = क.पाठलो(ग); ग = ग+१; } फल.जोड़ो(म);
+    } } लौटाओ फल;
+}
+वर्ग सेवाचालक पालन वेबचालक {
+    निजी मान ड: डेटाबेस; निजी मान म: सत्रप्रबंधक;
+    सार्वजनिक निर्माता(ड: डेटाबेस, म: सत्रप्रबंधक) { यह.ड=ड; यह.म=म; }
+    निजी फलन लेखा(पहचान: पाठ, कर्ता: पाठ, कार्य: पाठ) -> शून्य {
+        संसाधन (क: कथन = ड.तैयार("INSERT INTO audit(record_id,actor,action) VALUES (?,?,?)")) { क.पाठरखो(१,पहचान); क.पाठरखो(२,कर्ता); क.पाठरखो(३,कार्य); क.चलाओ(); }
+    }
+    निजी फलन मौजूद(पहचान: पाठ) -> शून्य {
+        संसाधन (क: कथन = ड.तैयार("SELECT id FROM records WHERE id=?")) { क.पाठरखो(१,पहचान); यदि (!क.अगला()) { फेंको नया वेबत्रुटि(४०४,"अभिलेख नहीं मिला।"); } }
+    }
+    सार्वजनिक फलन संभालो(अ: वेबअनुरोध) -> वेबउत्तर {
+        स्थिर स: सत्र = म.अधिकृत(अ,"");
+        यदि (अ.विधि=="GET") {
+            स्थिर व: मानचित्र<पाठ,सर्ववस्तु> = नया मानचित्र<पाठ,सर्ववस्तु>(); व["admin"] = स.भूमिकाहै("admin");
+            व["records"] = पंक्तियाँ(ड,"SELECT CAST(id AS TEXT),kind,title,description,priority,status,assignee,department,COALESCE(ci,''),creator,created,updated FROM records ORDER BY id DESC LIMIT 2000",नया सूची<पाठ>{"id","kind","title","description","priority","status","assignee","department","ci","creator","created","updated"});
+            व["assets"] = पंक्तियाँ(ड,"SELECT id,name,kind,owner,status FROM assets ORDER BY name LIMIT 2000",नया सूची<पाठ>{"id","name","kind","owner","status"});
+            व["relations"] = पंक्तियाँ(ड,"SELECT source,target FROM relations LIMIT 4000",नया सूची<पाठ>{"source","target"});
+            व["approvals"] = पंक्तियाँ(ड,"SELECT CAST(record_id AS TEXT),status,reviewer,reason FROM approvals LIMIT 2000",नया सूची<पाठ>{"record_id","status","reviewer","reason"});
+            व["comments"] = पंक्तियाँ(ड,"SELECT CAST(record_id AS TEXT),author,text,created FROM comments ORDER BY id DESC LIMIT 4000",नया सूची<पाठ>{"record_id","author","text","created"});
+            व["audit"] = पंक्तियाँ(ड,"SELECT CAST(record_id AS TEXT),actor,action,created FROM audit ORDER BY id DESC LIMIT 4000",नया सूची<पाठ>{"record_id","actor","action","created"});
+            लौटाओ वेब.जेसन(२००,व);
+        }
+        स्थिर मूल: मानचित्र<पाठ,सर्ववस्तु> = वस्तुलो(अ);
+        यदि (अ.पथ=="/api/assets") {
+            स्थिर पहचान: पाठ = क्षेत्र(मूल,"id",६४); स्थिर नाम: पाठ = क्षेत्र(मूल,"name",२००);
+            यदि (पहचान=="" || नाम=="") { फेंको नया वेबत्रुटि(४२२,"पहचान और नाम आवश्यक हैं।"); }
+            संसाधन (क: कथन = ड.तैयार("SELECT id FROM assets WHERE id=?")) { क.पाठरखो(१,पहचान); यदि (क.अगला()) { फेंको नया वेबत्रुटि(४०९,"पहचान पहले से है।"); } }
+            संसाधन (क: कथन = ड.तैयार("INSERT INTO assets(id,name,kind,owner,status) VALUES (?,?,?,?,?)")) { क.पाठरखो(१,पहचान); क.पाठरखो(२,नाम); क.पाठरखो(३,क्षेत्र(मूल,"kind",८०)); क.पाठरखो(४,क्षेत्र(मूल,"owner",१२०)); क.पाठरखो(५,क्षेत्र(मूल,"status",८०)); क.चलाओ(); }
+            लौटाओ वेब.पाठउत्तर(२०१,"संपत्ति जोड़ी गई।");
+        }
+        यदि (अ.पथ=="/api/relations") {
+            स्थिर स्रोत: पाठ = क्षेत्र(मूल,"source",६४); स्थिर लक्ष्य: पाठ = क्षेत्र(मूल,"target",६४);
+            यदि (स्रोत==लक्ष्य) { फेंको नया वेबत्रुटि(४२२,"अलग संपत्तियाँ चुनें।"); }
+            संसाधन (क: कथन = ड.तैयार("SELECT COUNT(*) FROM assets WHERE id IN (?,?)")) { क.पाठरखो(१,स्रोत); क.पाठरखो(२,लक्ष्य); क.अगला(); यदि (क.पूर्णांकलो(०)!=२) { फेंको नया वेबत्रुटि(४२२,"संपत्ति नहीं मिली।"); } }
+            संसाधन (क: कथन = ड.तैयार("INSERT OR IGNORE INTO relations(source,target) VALUES (?,?)")) { क.पाठरखो(१,स्रोत); क.पाठरखो(२,लक्ष्य); क.चलाओ(); } लौटाओ वेब.पाठउत्तर(२०१,"संबंध जोड़ा गया।");
+        }
+        यदि (अ.पथमान.है("id")) {
+            स्थिर पहचान: पाठ = अ.पथमान["id"]; यह.मौजूद(पहचान);
+            यदि (पाठ्य.आरंभ(अ.पथ,"/api/comments/")) {
+                स्थिर टिप्पणी: पाठ = क्षेत्र(मूल,"text",४०००); यदि (टिप्पणी=="") { फेंको नया वेबत्रुटि(४२२,"टिप्पणी लिखें।"); }
+                संसाधन (क: कथन = ड.तैयार("INSERT INTO comments(record_id,author,text) VALUES (?,?,?)")) { क.पाठरखो(१,पहचान); क.पाठरखो(२,स.उपयोगकर्ता()); क.पाठरखो(३,टिप्पणी); क.चलाओ(); } लौटाओ वेब.पाठउत्तर(२०१,"टिप्पणी सहेजी गई।");
+            }
+            यदि (पाठ्य.आरंभ(अ.पथ,"/api/approvals/")) {
+                स्थिर निर्णय: पाठ = क्षेत्र(मूल,"status",२०); स्थिर कारण: पाठ = क्षेत्र(मूल,"reason",१०००);
+                यदि (!मान्यविकल्प(निर्णय,नया सूची<पाठ>{"approved","rejected"}) || कारण=="") { फेंको नया वेबत्रुटि(४२२,"निर्णय और कारण आवश्यक हैं।"); }
+                संसाधन (ल: लेनदेन = ड.लेनदेन()) {
+                    संसाधन (क: कथन = ड.तैयार("UPDATE approvals SET status=?,reviewer=?,reason=? WHERE record_id=? AND status='pending'")) { क.पाठरखो(१,निर्णय); क.पाठरखो(२,स.उपयोगकर्ता()); क.पाठरखो(३,कारण); क.पाठरखो(४,पहचान); यदि (क.चलाओ()==०) { फेंको नया वेबत्रुटि(४०९,"निर्णय पहले हो चुका है।"); } }
+                    संसाधन (क: कथन = ड.तैयार("UPDATE records SET status=?,updated=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?")) { मान अवस्था: पाठ = "in_progress"; यदि (निर्णय=="rejected") { अवस्था="rejected"; } क.पाठरखो(१,अवस्था); क.पाठरखो(२,पहचान); क.चलाओ(); }
+                    यह.लेखा(पहचान,स.उपयोगकर्ता(),निर्णय+": "+कारण); ल.सहेजो();
+                } लौटाओ वेब.पाठउत्तर(२०४,"");
+            }
+            स्थिर स्थिति: पाठ = क्षेत्र(मूल,"status",४०); स्थिर प्रतिनिधि: पाठ = क्षेत्र(मूल,"assignee",१२०);
+            यदि (!मान्यविकल्प(स्थिति,नया सूची<पाठ>{"new","in_progress","on_hold","resolved","closed"})) { फेंको नया वेबत्रुटि(४२२,"अमान्य स्थिति।"); }
+            संसाधन (ल: लेनदेन = ड.लेनदेन()) {
+                संसाधन (क: कथन = ड.तैयार("SELECT status FROM approvals WHERE record_id=?")) { क.पाठरखो(१,पहचान); यदि (क.अगला() && क.पाठलो(०)!="approved") { फेंको नया वेबत्रुटि(४०९,"पहले स्वीकृति आवश्यक है।"); } }
+                संसाधन (क: कथन = ड.तैयार("SELECT status FROM records WHERE id=?")) { क.पाठरखो(१,पहचान); क.अगला(); स्थिर पुरानी: पाठ = क.पाठलो(०); यदि (पुरानी=="closed" || (स्थिति=="closed" && पुरानी!="resolved")) { फेंको नया वेबत्रुटि(४०९,"बंद करने से पहले समाधान आवश्यक है। बंद अभिलेख बदला नहीं जा सकता।"); } }
+                संसाधन (क: कथन = ड.तैयार("UPDATE records SET status=?,assignee=?,updated=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?")) { क.पाठरखो(१,स्थिति); क.पाठरखो(२,प्रतिनिधि); क.पाठरखो(३,पहचान); क.चलाओ(); }
+                यह.लेखा(पहचान,स.उपयोगकर्ता(),"स्थिति: "+स्थिति+" · प्रतिनिधि: "+प्रतिनिधि); ल.सहेजो();
+            } लौटाओ वेब.पाठउत्तर(२०४,"");
+        }
+        स्थिर प्रकार: पाठ = क्षेत्र(मूल,"kind",४०); स्थिर शीर्षक: पाठ = क्षेत्र(मूल,"title",२००); स्थिर विभाग: पाठ = क्षेत्र(मूल,"department",८०); स्थिर प्राथमिकता: पाठ = क्षेत्र(मूल,"priority",१०); स्थिर सीआई: पाठ = क्षेत्र(मूल,"ci",६४);
+        यदि (शीर्षक=="" || !मान्यविकल्प(प्रकार,नया सूची<पाठ>{"incident","problem","change","request","hr","security","customer","procurement"}) || !मान्यविकल्प(प्राथमिकता,नया सूची<पाठ>{"1","2","3","4"})) { फेंको नया वेबत्रुटि(४२२,"शीर्षक, प्रकार और प्राथमिकता जाँचें।"); }
+        यदि (सीआई!="") { संसाधन (क: कथन = ड.तैयार("SELECT id FROM assets WHERE id=?")) { क.पाठरखो(१,सीआई); यदि (!क.अगला()) { फेंको नया वेबत्रुटि(४२२,"संपत्ति नहीं मिली।"); } } }
+        मान प्रतिनिधि: पाठ = "सेवा डेस्क"; यदि (प्रकार=="security") { प्रतिनिधि="सुरक्षा दल"; } यदि (प्रकार=="hr") { प्रतिनिधि="मानव संसाधन"; }
+        स्थिर स्वीकृति: तार्किक = प्रकार=="change" || प्रकार=="procurement"; मान स्थिति: पाठ = "new"; यदि (स्वीकृति) { स्थिति="awaiting_approval"; }
+        मान पहचान: पाठ = "";
+        संसाधन (ल: लेनदेन = ड.लेनदेन()) {
+            संसाधन (क: कथन = ड.तैयार("INSERT INTO records(kind,title,description,priority,status,assignee,department,ci,creator) VALUES (?,?,?,?,?,?,?,NULLIF(?,''),?)")) { क.पाठरखो(१,प्रकार); क.पाठरखो(२,शीर्षक); क.पाठरखो(३,क्षेत्र(मूल,"description",८०००)); क.पाठरखो(४,प्राथमिकता); क.पाठरखो(५,स्थिति); क.पाठरखो(६,प्रतिनिधि); क.पाठरखो(७,विभाग); क.पाठरखो(८,सीआई); क.पाठरखो(९,स.उपयोगकर्ता()); क.चलाओ(); }
+            संसाधन (क: कथन = ड.तैयार("SELECT CAST(last_insert_rowid() AS TEXT)")) { क.अगला(); पहचान=क.पाठलो(०); }
+            यदि (स्वीकृति) { संसाधन (क: कथन = ड.तैयार("INSERT INTO approvals(record_id) VALUES (?)")) { क.पाठरखो(१,पहचान); क.चलाओ(); } }
+            यह.लेखा(पहचान,स.उपयोगकर्ता(),"अभिलेख बनाया · "+प्रतिनिधि); ल.सहेजो();
+        } स्थिर फल: मानचित्र<पाठ,सर्ववस्तु> = नया मानचित्र<पाठ,सर्ववस्तु>(); फल["id"]=पहचान; लौटाओ वेब.जेसन(२०१,फल);
+    }
+}
+

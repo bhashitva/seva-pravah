@@ -1,0 +1,6 @@
+Seva Flow is an independent application inspired by enterprise service workflows.
+It is not affiliated with ServiceNow and includes no ServiceNow source code or logos.
+
+Authentication scaffolding in src/main.bhash is adapted from the authenticated
+notes example in https://github.com/bhashitva/bhash, licensed under Apache-2.0.
+Copyright Bhash contributors. See licenses/BHASH-APACHE-2.0.txt.

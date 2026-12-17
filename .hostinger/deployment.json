@@ -1,0 +1,17 @@
+{
+  "type": "vps-docker",
+  "virtualMachineId": 1672358,
+  "host": "2.24.100.88",
+  "domain": "itsm.bhashitva.org",
+  "project": "seva-flow",
+  "path": "/opt/seva-flow",
+  "network": "bhash-playground_public",
+  "gateway": "bhash-playground-gateway-1",
+  "caddyfile": "/opt/bhash/deploy/playground/Caddyfile",
+  "gatewayBackup": "/opt/bhash/deploy/playground/Caddyfile.before-seva-20261217T145616Z",
+  "dnsSnapshotBeforeDeployment": 198910488,
+  "databaseVolume": "seva-flow_seva-data",
+  "bhashVersion": "0.33.0",
+  "temporaryDeploymentKeyRevoked": true,
+  "verification": ["HTTPS certificate", "admin login", "protected API", "logout", "existing playground", "existing CRM"]
+}

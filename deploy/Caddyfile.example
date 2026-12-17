@@ -1,0 +1,11 @@
+# Merge this site block into the VPS's existing Caddy configuration.
+# Replace the domain; preserve any existing sites.
+itsm.bhashitva.org {
+    encode gzip
+    header {
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    }
+    reverse_proxy seva-flow:8087
+}

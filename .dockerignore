@@ -1,0 +1,7 @@
+.tooling
+build
+data
+.git
+.env
+test-results
+tests
