@@ -5,6 +5,7 @@ umask 077
 state=${SEVA_DEPLOY_STATE:-/var/lib/seva-pravah-deploy}
 compose=${SEVA_DEPLOY_COMPOSE:-/opt/seva-flow/compose.autodeploy.yaml}
 repository=${SEVA_REPOSITORY_URL:-https://github.com/bhashitva/seva-pravah.git}
+gate=${SEVA_CI_GATE:-/usr/local/libexec/seva-pravah-ci-gate.py}
 mkdir -p "$state/releases"
 exec 9>"$state/deploy.lock"
 flock -n 9 || exit 0
@@ -29,13 +30,17 @@ if [[ ${1:-} != --retry ]] && [[ -f "$state/failed-revision" ]] && [[ $(cat "$st
     echo "Revision $revision previously failed; push a fix or run this command with --retry."
     exit 0
 fi
+if ! python3 "$gate" "$revision"; then
+    echo "Waiting: $revision is not eligible for production. Existing release remains live."
+    exit 0
+fi
 echo "Deploying bhashitva/seva-pravah main@$revision"
 release="$state/releases/$revision"
 mkdir -p "$release"
 git --git-dir="$state/repository.git" archive "$revision" | tar -x -C "$release"
 image="seva-pravah:$revision"
 mark_failed() { printf '%s\n' "$revision" > "$state/failed-revision"; }
-if ! docker build --label "org.opencontainers.image.revision=$revision" --label org.opencontainers.image.source=https://github.com/bhashitva/seva-pravah -t "$image" "$release"; then
+if ! docker build --build-arg "SEVA_REVISION=$revision" --label "org.opencontainers.image.revision=$revision" --label org.opencontainers.image.source=https://github.com/bhashitva/seva-pravah -t "$image" "$release"; then
     mark_failed; echo 'Build failed; the running app was left in place.' >&2; exit 1
 fi
 healthy() {
@@ -60,7 +65,7 @@ probe=''
 container=$(docker ps -aq --filter 'name=^/seva-flow-seva-flow-1$')
 previous=''
 if [[ -n "$container" ]]; then previous=$(docker inspect --format '{{.Image}}' "$container"); fi
-if SEVA_IMAGE="$image" docker compose -p seva-flow -f "$compose" up -d --no-build --pull never seva-flow && healthy http://127.0.0.1:8087/health && healthy https://itsm.bhashitva.org/health; then
+if SEVA_IMAGE="$image" docker compose -p seva-flow -f "$compose" up -d --no-build --pull never seva-flow && healthy http://127.0.0.1:8087/health && healthy https://itsm.bhashitva.org/health && [[ $(curl --fail --silent --show-error --max-time 15 https://itsm.bhashitva.org/version) == "$revision" ]]; then
     printf '%s\n' "$revision" > "$state/current-revision"
     printf '%s\n' "$image" > "$state/current-image"
     if [[ -n "$previous" ]]; then printf '%s\n' "$previous" > "$state/previous-image"; fi

@@ -34,7 +34,7 @@ elif name=='curl':
     active=(state/'active-image').read_text() if (state/'active-image').exists() else ''
     if scenario=='candidate' and ':18087/' in endpoint: sys.exit(1)
     if scenario=='rollback' and ':8087/' in endpoint and active.startswith('seva-pravah:'): sys.exit(1)
-    print('ok')
+    print('a'*40 if endpoint.endswith('/version') else 'ok')
 elif name=='sleep': pass
 '''
 
@@ -53,7 +53,8 @@ class DeploymentControlFlow(unittest.TestCase):
             script.write_text(STUB)
             script.chmod(0o755)
         env=dict(os.environ,PATH=str(binary)+os.pathsep+os.environ['PATH'],SCENARIO=scenario,
-                 SEVA_DEPLOY_STATE=str(state),SEVA_DEPLOY_COMPOSE=str(root/'compose.yaml'))
+                 SEVA_DEPLOY_STATE=str(state),SEVA_DEPLOY_COMPOSE=str(root/'compose.yaml'),SEVA_CI_GATE=str(root/'gate.py'))
+        (root/'gate.py').write_text('import sys; sys.exit(1)' if scenario=='gate' else 'print("CI gate passed")')
         result=subprocess.run(['bash',str(ROOT/'deploy/automatic/deploy.sh')],env=env,capture_output=True,text=True,timeout=20)
         return state,env,result
 
@@ -74,6 +75,13 @@ class DeploymentControlFlow(unittest.TestCase):
         self.assertNotIn('compose',(state/'calls').read_text())
         self.assertTrue((state/'failed-revision').exists())
         self.assertFalse((state/'current-revision').exists())
+
+    def test_failed_ci_does_not_touch_docker(self):
+        state,_,result=self.run_case('gate')
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn('not eligible',result.stdout)
+        self.assertFalse((state/'calls').exists())
+        self.assertFalse((state/'failed-revision').exists())
 
     def test_candidate_failure_preserves_production(self):
         state,_,result=self.run_case('candidate')

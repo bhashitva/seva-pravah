@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source:
+    name: Source checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+      - run: |
+          node --check public/app.js
+          node --check public/users.js
+          bash -n scripts/build.sh deploy/automatic/*.sh
+          git diff --check HEAD
+          python3 -m unittest discover -s tests -p 'ci_*.py' -v
+          python3 tests/autodeploy.py
+
+  application:
+    name: Bhash build and API tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile verified Bhash compiler
+        run: bash scripts/build.sh
+      - name: Workflow, user, record and assignment integration tests
+        run: python3 -m unittest -v integration.WorkflowIntegration users.UserManagement record_access.RecordAccess assignment.Assignment
+        env:
+          SEVA_TEST_JAR: build/seva.jar
+          PYTHONPATH: tests
+
+  container:
+    name: Production container
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build production image and check health and revision
+        env:
+          REVISION: ${{ github.sha }}
+        run: |
+          docker build --build-arg SEVA_REVISION="$REVISION" -t seva-ci .
+          docker run -d --name seva-ci --cap-drop=ALL --security-opt=no-new-privileges:true -p 127.0.0.1:8087:8087 seva-ci
+          trap 'docker logs seva-ci; docker rm -f seva-ci' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent -H 'Host: itsm.bhashitva.org' http://127.0.0.1:8087/health | grep -qx ok; then break; fi
+            sleep 2
+          done
+          test "$(curl --fail --silent -H 'Host: itsm.bhashitva.org' http://127.0.0.1:8087/health)" = ok
+          test "$(curl --fail --silent -H 'Host: itsm.bhashitva.org' http://127.0.0.1:8087/version)" = "$REVISION"
+
+  ci-pass:
+    name: CI passed
+    if: always()
+    needs: [source, application, container]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require every CI job to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 -c 'import json,os; jobs=json.loads(os.environ["RESULTS"]); assert all(job["result"]=="success" for job in jobs.values()), jobs'
