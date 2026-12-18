@@ -56,6 +56,8 @@
             व["teams"]=पंक्तियाँ(ड,"SELECT name FROM teams ORDER BY name",नया सूची<पाठ>{"name"});
             व["team_members"]=टीमप्रतिनिधि(ड,नाम);
             व["approvals"]=दृश्यपंक्तियाँ(ड,"SELECT CAST(a.record_id AS TEXT),a.status,a.reviewer,a.reason FROM approvals a JOIN records r ON r.id=a.record_id WHERE "+सीमा+" ORDER BY r.id DESC LIMIT 2000",नया सूची<पाठ>{"record_id","status","reviewer","reason"},नाम,पहचानफिल्टर);
+            व["approval_steps"]=दृश्यपंक्तियाँ(ड,"SELECT CAST(a.record_id AS TEXT),CAST(a.position AS TEXT),a.name,a.team,a.status,a.reviewer,a.reason,a.decided FROM record_approval_steps a JOIN records r ON r.id=a.record_id WHERE "+सीमा+" ORDER BY r.id DESC,a.position LIMIT 10000",नया सूची<पाठ>{"record_id","position","name","team","status","reviewer","reason","decided"},नाम,पहचानफिल्टर);
+            व["workflow_paths"]=दृश्यपंक्तियाँ(ड,"SELECT CAST(a.record_id AS TEXT),a.name,a.work_team,CAST(a.version AS TEXT) FROM record_flow_paths a JOIN records r ON r.id=a.record_id WHERE "+सीमा+" ORDER BY r.id DESC LIMIT 2000",नया सूची<पाठ>{"record_id","name","work_team","version"},नाम,पहचानफिल्टर);
             व["comments"]=दृश्यपंक्तियाँ(ड,"SELECT CAST(c.record_id AS TEXT),c.author,c.text,c.created FROM comments c JOIN records r ON r.id=c.record_id WHERE "+सीमा+" ORDER BY c.id DESC LIMIT 4000",नया सूची<पाठ>{"record_id","author","text","created"},नाम,पहचानफिल्टर);
             व["audit"]=दृश्यपंक्तियाँ(ड,"SELECT CAST(a.record_id AS TEXT),a.actor,a.action,a.created FROM audit a JOIN records r ON r.id=a.record_id WHERE "+सीमा+" ORDER BY a.id DESC LIMIT 4000",नया सूची<पाठ>{"record_id","actor","action","created"},नाम,पहचानफिल्टर);
             लौटाओ वेब.जेसन(२००,व);
@@ -96,6 +98,7 @@
                 यदि (!व्यवस्थापकहै(ड,नाम)) { फेंको नया वेबत्रुटि(४०३,"केवल व्यवस्थापक टिकट की टीम बदल सकते हैं।"); }
                 स्थिर टीम: पाठ = क्षेत्र(मूल,"team",१२०); टीमजाँच(ड,टीम);
                 संसाधन (ल: लेनदेन = ड.लेनदेन()) {
+                    संसाधन (क: कथन = ड.तैयार("SELECT 1 FROM record_approval_steps WHERE record_id=? AND status IN ('pending','waiting')")) { क.पाठरखो(१,पहचान); यदि (क.अगला()) { फेंको नया वेबत्रुटि(४०९,"स्वीकृति क्रम पूरा होने तक टीम कार्यप्रवाह तय करेगा।"); } }
                     संसाधन (क: कथन = ड.तैयार("UPDATE records SET assignee=CASE WHEN assignee=(SELECT team FROM record_teams WHERE record_id=records.id) THEN ? ELSE assignee END,updated=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?")) { क.पाठरखो(१,टीम); क.पाठरखो(२,पहचान); क.चलाओ(); }
                     संसाधन (क: कथन = ड.तैयार("UPDATE record_teams SET team=? WHERE record_id=?")) { क.पाठरखो(१,टीम); क.पाठरखो(२,पहचान); क.चलाओ(); }
                     यह.लेखा(पहचान,नाम,"टिकट की टीम बदली: "+टीम); ल.सहेजो();
@@ -110,6 +113,7 @@
                 स्थिर निर्णय: पाठ = क्षेत्र(मूल,"status",२०); स्थिर कारण: पाठ = क्षेत्र(मूल,"reason",१०००);
                 यदि (!मान्यविकल्प(निर्णय,नया सूची<पाठ>{"approved","rejected"}) || कारण=="") { फेंको नया वेबत्रुटि(४२२,"निर्णय और कारण आवश्यक हैं।"); }
                 संसाधन (ल: लेनदेन = ड.लेनदेन()) {
+                    यदि (शाखानिर्णय(ड,पहचान,नाम,निर्णय,कारण,मूल)) { ल.सहेजो(); लौटाओ वेब.पाठउत्तर(२०४,""); }
                     संसाधन (क: कथन = ड.तैयार("UPDATE approvals SET status=?,reviewer=?,reason=? WHERE record_id=? AND status='pending'")) { क.पाठरखो(१,निर्णय); क.पाठरखो(२,स.उपयोगकर्ता()); क.पाठरखो(३,कारण); क.पाठरखो(४,पहचान); यदि (क.चलाओ()==०) { फेंको नया वेबत्रुटि(४०९,"निर्णय पहले हो चुका है।"); } }
                     संसाधन (क: कथन = ड.तैयार("UPDATE records SET status=?,updated=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?")) { मान अवस्था: पाठ = "in_progress"; यदि (निर्णय=="rejected") { अवस्था="rejected"; } क.पाठरखो(१,अवस्था); क.पाठरखो(२,पहचान); क.चलाओ(); }
                     यह.लेखा(पहचान,स.उपयोगकर्ता(),निर्णय+": "+कारण); ल.सहेजो();
@@ -139,6 +143,7 @@
         संसाधन (ल: लेनदेन = ड.लेनदेन()) {
             स्थिर प्रवाह: मानचित्र<पाठ,पाठ> = प्रवाहमिलाओ(ड,प्रकार,प्राथमिकता);
             यदि (प्रवाह.है("id")) {
+                शाखाचुनो(ड,प्रवाह,प्राथमिकता,विभाग);
                 यदि (!मूल.है("team")) { आवंटितटीम=प्रवाह["team"]; प्रतिनिधि=आवंटितटीम; }
                 स्वीकृति=स्वीकृति || प्रवाह["approval"]=="yes";
             }
@@ -149,7 +154,8 @@
             यदि (स्वीकृति) { संसाधन (क: कथन = ड.तैयार("INSERT INTO approvals(record_id) VALUES (?)")) { क.पाठरखो(१,पहचान); क.चलाओ(); } }
             यदि (प्रवाह.है("id")) {
                 संसाधन (क: कथन = ड.तैयार("INSERT INTO record_flows(record_id,flow_id,version) VALUES (?,?,?)")) { क.पाठरखो(१,पहचान); क.पाठरखो(२,प्रवाह["id"]); क.पाठरखो(३,प्रवाह["version"]); क.चलाओ(); }
-                यह.लेखा(पहचान,स.उपयोगकर्ता(),"कार्यप्रवाह: "+प्रवाह["name"]+" · संस्करण "+प्रवाह["version"]);
+                टिकटशाखाबनाओ(ड,पहचान,प्रवाह,आवंटितटीम);
+                यह.लेखा(पहचान,स.उपयोगकर्ता(),"कार्यप्रवाह: "+प्रवाह["name"]+" · संस्करण "+प्रवाह["version"]+" · शाखा "+प्रवाह["path_name"]);
             }
             यह.लेखा(पहचान,स.उपयोगकर्ता(),"अभिलेख बनाया · "+प्रतिनिधि); ल.सहेजो();
         } स्थिर फल: मानचित्र<पाठ,सर्ववस्तु> = नया मानचित्र<पाठ,सर्ववस्तु>(); फल["id"]=पहचान; लौटाओ वेब.जेसन(२०१,फल);

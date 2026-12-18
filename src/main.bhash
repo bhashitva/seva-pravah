@@ -83,6 +83,7 @@
                 अ.जोड़ो("GET","/",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो(त.पढ़ो("page","public/index.html")),"text/html; charset=utf-8"));
                 अ.जोड़ो("GET","/app.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो(त.पढ़ो("script","public/app.js")),"text/javascript; charset=utf-8"));
                 अ.जोड़ो("GET","/users.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/users.js"),"text/javascript; charset=utf-8"));
+                अ.जोड़ो("GET","/flow-paths.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/flow-paths.js"),"text/javascript; charset=utf-8"));
                 अ.जोड़ो("GET","/flows.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/flows.js"),"text/javascript; charset=utf-8"));
                 अ.जोड़ो("GET","/style.css",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो(त.पढ़ो("style","public/style.css")),"text/css; charset=utf-8"));
                 अ.जोड़ो("GET","/session",प्रवेश); अ.जोड़ो("POST","/login",प्रवेश); अ.जोड़ो("POST","/logout",प्रवेश);

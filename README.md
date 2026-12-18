@@ -13,8 +13,8 @@ This is a working initial product, not a complete replica of ServiceNow.
 - Change/procurement approval gates enforced in Bhash with explicit approval permissions.
 - SQLite CMDB assets, directed dependencies and transitive impact views.
 - Service catalog, built-in knowledge articles and documented routing rules.
-- Administrator flow designer with visual stage previews, draft/publish/pause,
-  versioned type/priority rules, team routing and approval gates.
+- Administrator flow designer with conditional branches, sequential team approvals,
+  visual previews, draft/publish/pause and immutable published versions.
 - PBKDF2 password hashing, session rotation, CSRF and Origin validation, secure production cookies.
 - Devanagari account administration: create/edit users, role presets, permission grants,
   activation/deactivation, password resets and account audit history.
@@ -40,14 +40,41 @@ edits are rejected and require a refresh. Two active flows cannot have identical
 type/priority conditions. An exact priority match takes precedence over the same
 type's all-priorities flow; only one flow executes per new ticket. The existing
 rules apply if none matches. An administrator's explicit team selection on a ticket
-overrides routing. Change and procurement approvals remain mandatory.
+overrides its final work team. Change and procurement approvals remain mandatory.
 
-The first designer supports a fixed sequence: creation condition → team routing →
-optional single approval → existing resolution/closure lifecycle. It does not yet
-support arbitrary graph branches, multiple sequential approvals, scripts, scheduled
-triggers or external actions. Flow definitions and publication APIs require an active
-administrator role on the server, even when a different role has account permissions.
-No custom flow is enabled by the database migration.
+Use **＋ शर्त वाली शाखा जोड़ें** for ordered **यदि / अन्यथा यदि** paths.
+Each branch tests equality of priority or department; department matching is literal,
+case-sensitive and trims surrounding whitespace. The first matching branch wins;
+**अन्यथा / मुख्य पथ** handles unmatched tickets. Configure each path's work team and
+use **＋ स्वीकृति चरण जोड़ें** to add up to five sequential approvals. There are at
+most eight conditional branches, plus the default path. Move branches and approval
+steps up/down with the labeled buttons. The preview shows the resulting order.
+
+Each step names its reviewing team; **काम सँभालने वाली टीम** uses that path's final
+work team. While approval is pending, the ticket is assigned to the current review
+team. Only an authorized member of that team (with `approvals.manage`) or an active
+administrator can decide the current step. The server checks the submitted step
+number to reject stale or out-of-order decisions. Approving advances exactly one
+step; only the final approval releases work. Rejection stops the sequence and marks
+later steps skipped. The ticket then returns to the work team. Existing creator/team
+visibility rules apply at every handoff; previous reviewers lose access unless they
+otherwise qualify. A person may decide multiple steps when authorized for each.
+
+Published path selection and approval steps are snapshotted for each new ticket.
+Editing, republishing, pausing or restarting does not change an in-flight sequence.
+Ticket detail shows the selected branch and each step's reviewer, reason and status.
+Pending workflow approval chains control team handoffs, so manual team changes are
+blocked until the chain finishes. Administrator team selection at creation overrides
+the final work team; explicitly selected review teams still apply. Change/procurement
+must include at least one approval on every path. Existing single-approval tickets
+continue through their original lifecycle, and old flow versions receive compatible
+default paths through an additive migration.
+
+Branching is an ordered decision list with sequential approvals, without nested
+graphs, loops, parallel approvals, scripts, scheduled triggers or external actions.
+Flow definitions and publication APIs require an active administrator role on the
+server, even when a different role has account permissions. No custom flow is enabled
+by the database migration.
 
 ## User management / उपयोगकर्ता प्रबंधन
 
@@ -182,7 +209,7 @@ browser context; mutation scenarios use separate fixture tickets.
 The nine workflow scenarios run in all five projects. Three additional mobile
 checks cover portrait login, horizontal navigation, page overflow, responsive
 filters, inline assignment, ticket dialogs and landscape resizing: 51 workflow/layout checks.
-Five accessibility scenarios and the flow-designer lifecycle scenario run in each project as well: 81 checks in total.
+Five accessibility scenarios, the flow-designer lifecycle, and two branch/approval scenarios run in each project as well: 91 checks in total.
 Mobile devices are emulated; these runs do not replace physical-device QA.
 CI runs one project per matrix job with `fail-fast: false`, so every result is
 reported. The existing **CI passed** gate requires the entire matrix to succeed.
