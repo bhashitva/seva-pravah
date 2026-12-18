@@ -29,6 +29,7 @@ jobs:
           node --check public/app.js
           node --check public/users.js
           node --check public/flows.js
+          node --check public/flow-paths.js
           bash -n scripts/build.sh deploy/automatic/*.sh
           git diff --check HEAD
           python3 -m unittest discover -s tests -p 'ci_*.py' -v
@@ -49,7 +50,7 @@ jobs:
       - name: Compile verified Bhash compiler
         run: bash scripts/build.sh
       - name: Workflow, user, record and assignment integration tests
-        run: python3 -m unittest -v integration.WorkflowIntegration users.UserManagement record_access.RecordAccess assignment.Assignment flow_designer.FlowDesigner
+        run: python3 -m unittest -v integration.WorkflowIntegration users.UserManagement record_access.RecordAccess assignment.Assignment flow_designer.FlowDesigner flow_branches.FlowBranches
         env:
           SEVA_TEST_JAR: build/seva.jar
           PYTHONPATH: tests

@@ -23,6 +23,8 @@ def login(name):
 
 def seed():
     admin=login('manager')
+    for team in ['शाखा समीक्षा दल','शाखा मंजूरी दल']:
+        assert admin.call('/api/teams','POST',{'name':team})[0]==201
     for name,role,team,active,permissions in [
         ('alice','viewer','सेवा डेस्क',True,['records.write']),
         ('bob','viewer','',True,['records.write']),
@@ -32,6 +34,10 @@ def seed():
         ('readonly','agent','सेवा डेस्क',True,[]),
         ('inactive','agent','सेवा डेस्क',False,['records.write']),
         ('unassigned','agent','',True,['records.write']),
+        ('branch-user','viewer','',True,['records.write']),
+        ('branch-admin','admin','',True,['records.write','approvals.manage','assets.manage','users.manage']),
+        ('branch-review1','approver','शाखा समीक्षा दल',True,['records.write','approvals.manage']),
+        ('branch-review2','approver','शाखा मंजूरी दल',True,['records.write','approvals.manage']),
         ('flow-user','viewer','',True,['records.write']),
         ('flow-admin','admin','',True,['records.write','approvals.manage','assets.manage','users.manage']),
         ('a11y-user','viewer','',True,['records.write']),

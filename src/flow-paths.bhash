@@ -1,0 +1,102 @@
+आयात मानक.डेटाबेस; आयात मानक.कथन; आयात मानक.वेब; आयात मानक.वेबत्रुटि;
+
+फलन शाखायोजना(ड: डेटाबेस) -> शून्य {
+    एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS flow_paths(flow_id INTEGER NOT NULL REFERENCES flows(id),version INTEGER NOT NULL,position INTEGER NOT NULL,name TEXT NOT NULL,condition_field TEXT NOT NULL,condition_value TEXT NOT NULL,team TEXT NOT NULL REFERENCES teams(name),PRIMARY KEY(flow_id,version,position),UNIQUE(flow_id,version,condition_field,condition_value))");
+    एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS flow_path_steps(flow_id INTEGER NOT NULL,version INTEGER NOT NULL,path_position INTEGER NOT NULL,position INTEGER NOT NULL,name TEXT NOT NULL,team TEXT REFERENCES teams(name),PRIMARY KEY(flow_id,version,path_position,position),FOREIGN KEY(flow_id,version,path_position) REFERENCES flow_paths(flow_id,version,position))");
+    एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS record_flow_paths(record_id INTEGER PRIMARY KEY REFERENCES records(id),flow_id INTEGER NOT NULL,version INTEGER NOT NULL,path_position INTEGER NOT NULL,name TEXT NOT NULL,work_team TEXT NOT NULL REFERENCES teams(name),FOREIGN KEY(flow_id,version,path_position) REFERENCES flow_paths(flow_id,version,position))");
+    एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS record_approval_steps(record_id INTEGER NOT NULL REFERENCES records(id),position INTEGER NOT NULL,name TEXT NOT NULL,team TEXT NOT NULL REFERENCES teams(name),status TEXT NOT NULL CHECK(status IN ('waiting','pending','approved','rejected','skipped')),reviewer TEXT NOT NULL DEFAULT '',reason TEXT NOT NULL DEFAULT '',decided TEXT NOT NULL DEFAULT '',PRIMARY KEY(record_id,position))");
+    // Existing draft and immutable single-approval versions become default paths.
+    एसक्यूएल(ड,"INSERT OR IGNORE INTO flow_paths SELECT id,0,0,'अन्यथा','always','',team FROM flows");
+    एसक्यूएल(ड,"INSERT OR IGNORE INTO flow_paths SELECT flow_id,version,0,'अन्यथा','always','',team FROM flow_versions");
+    एसक्यूएल(ड,"INSERT OR IGNORE INTO flow_path_steps SELECT id,0,0,1,'स्वीकृति',NULL FROM flows WHERE approval='yes'");
+    एसक्यूएल(ड,"INSERT OR IGNORE INTO flow_path_steps SELECT flow_id,version,0,1,'स्वीकृति',NULL FROM flow_versions WHERE approval='yes'");
+}
+फलन प्रवाहसूची(मूल: मानचित्र<पाठ,सर्ववस्तु>, नाम: पाठ, अधिकतम: पूर्णांक) -> सूची<सर्ववस्तु> {
+    यदि (!मूल.है(नाम) || !प्रकारहै<सूची<सर्ववस्तु>>(मूल[नाम])) { फेंको नया वेबत्रुटि(४२२,"चरणों और शाखाओं की सूची दें: "+नाम); }
+    स्थिर फल: सूची<सर्ववस्तु> = परिवर्तित<सूची<सर्ववस्तु>>(मूल[नाम]);
+    यदि (फल.आकार()>अधिकतम) { फेंको नया वेबत्रुटि(४२२,"बहुत अधिक चरण या शाखाएँ हैं।"); } लौटाओ फल;
+}
+फलन प्रवाहवस्तु(व: सर्ववस्तु) -> मानचित्र<पाठ,सर्ववस्तु> {
+    यदि (!प्रकारहै<मानचित्र<पाठ,सर्ववस्तु>>(व)) { फेंको नया वेबत्रुटि(४२२,"हर चरण और शाखा एक वस्तु होनी चाहिए।"); } लौटाओ परिवर्तित<मानचित्र<पाठ,सर्ववस्तु>>(व);
+}
+फलन पथसहेजो(ड: डेटाबेस, पहचान: पाठ, स्थान: पाठ, नाम: पाठ, शर्त: पाठ, मूल्य: पाठ, टीम: पाठ, चरण: सूची<सर्ववस्तु>, अनिवार्य: तार्किक) -> शून्य {
+    टीमजाँच(ड,टीम);
+    यदि (अनिवार्य && चरण.आकार()==०) { फेंको नया वेबत्रुटि(४२२,"हर शाखा में परिवर्तन और खरीद की स्वीकृति अनिवार्य है।"); }
+    संसाधन (क: कथन = ड.तैयार("SELECT 1 FROM flow_paths WHERE flow_id=? AND version=0 AND condition_field=? AND condition_value=?")) { क.पाठरखो(१,पहचान); क.पाठरखो(२,शर्त); क.पाठरखो(३,मूल्य); यदि (क.अगला()) { फेंको नया वेबत्रुटि(४२२,"एक जैसी शाखा शर्त दो बार न रखें।"); } }
+    संसाधन (क: कथन = ड.तैयार("INSERT INTO flow_paths VALUES (?,0,?,?,?,?,?)")) { क.पाठरखो(१,पहचान); क.पाठरखो(२,स्थान); क.पाठरखो(३,नाम); क.पाठरखो(४,शर्त); क.पाठरखो(५,मूल्य); क.पाठरखो(६,टीम); क.चलाओ(); }
+    मान क्रम: पूर्णांक=०;
+    प्रत्येक (चरण में व: सर्ववस्तु) {
+        स्थिर म: मानचित्र<पाठ,सर्ववस्तु> = प्रवाहवस्तु(व); स्थिर शीर्षक: पाठ = क्षेत्र(म,"name",८०); स्थिर दल: पाठ = क्षेत्र(म,"team",१२०);
+        यदि (शीर्षक=="") { फेंको नया वेबत्रुटि(४२२,"स्वीकृति चरण का नाम लिखें।"); } यदि (दल!="") { टीमजाँच(ड,दल); } क्रम=क्रम+१;
+        संसाधन (क: कथन = ड.तैयार("INSERT INTO flow_path_steps VALUES (?,0,?,?,?,NULLIF(?,''))")) { क.पाठरखो(१,पहचान); क.पाठरखो(२,स्थान); क.पाठरखो(३,वेब.अंक(क्रम)); क.पाठरखो(४,शीर्षक); क.पाठरखो(५,दल); क.चलाओ(); }
+    }
+}
+फलन शाखाएँसहेजो(ड: डेटाबेस, पहचान: पाठ, मूल: मानचित्र<पाठ,सर्ववस्तु>, प्रकार: पाठ, टीम: पाठ, स्वीकृति: पाठ) -> शून्य {
+    मान चरण: सूची<सर्ववस्तु> = नया सूची<सर्ववस्तु>(); मान शाखाएँ: सूची<सर्ववस्तु> = नया सूची<सर्ववस्तु>();
+    यदि (मूल.है("steps") || मूल.है("branches")) {
+        चरण=प्रवाहसूची(मूल,"steps",५); शाखाएँ=प्रवाहसूची(मूल,"branches",८);
+        यदि ((स्वीकृति=="yes")!=(चरण.आकार()>०)) { फेंको नया वेबत्रुटि(४२२,"स्वीकृति विकल्प और चरणों का क्रम मिलना चाहिए।"); }
+    } अन्यथा {
+        संसाधन (क: कथन = ड.तैयार("SELECT 1 FROM flow_paths WHERE flow_id=? AND version=0 AND position>0 UNION ALL SELECT 1 FROM flow_path_steps WHERE flow_id=? AND version=0 AND (position>1 OR team IS NOT NULL OR name<>'स्वीकृति')")) { क.पाठरखो(१,पहचान); क.पाठरखो(२,पहचान); यदि (क.अगला()) { फेंको नया वेबत्रुटि(४२२,"इस प्रवाह के सभी चरण और शाखाएँ साथ भेजें।"); } }
+        यदि (स्वीकृति=="yes") { स्थिर म: मानचित्र<पाठ,सर्ववस्तु> = नया मानचित्र<पाठ,सर्ववस्तु>(); म["name"]="स्वीकृति"; म["team"]=""; चरण.जोड़ो(म); }
+    }
+    संसाधन (क: कथन = ड.तैयार("DELETE FROM flow_path_steps WHERE flow_id=? AND version=0")) { क.पाठरखो(१,पहचान); क.चलाओ(); }
+    संसाधन (क: कथन = ड.तैयार("DELETE FROM flow_paths WHERE flow_id=? AND version=0")) { क.पाठरखो(१,पहचान); क.चलाओ(); }
+    स्थिर अनिवार्य: तार्किक = प्रकार=="change" || प्रकार=="procurement";
+    पथसहेजो(ड,पहचान,"0","अन्यथा","always","",टीम,चरण,अनिवार्य); मान क्रम: पूर्णांक=०;
+    प्रत्येक (शाखाएँ में व: सर्ववस्तु) {
+        स्थिर म: मानचित्र<पाठ,सर्ववस्तु> = प्रवाहवस्तु(व); स्थिर नाम: पाठ = क्षेत्र(म,"name",८०); स्थिर शर्त: पाठ = क्षेत्र(म,"field",२०); स्थिर मूल्य: पाठ = क्षेत्र(म,"value",८०);
+        यदि (नाम=="" || मूल्य=="" || !मान्यविकल्प(शर्त,नया सूची<पाठ>{"priority","department"}) || (शर्त=="priority" && !मान्यविकल्प(मूल्य,नया सूची<पाठ>{"1","2","3","4"}))) { फेंको नया वेबत्रुटि(४२२,"शाखा का नाम और बराबरी की शर्त जाँचें।"); }
+        क्रम=क्रम+१; पथसहेजो(ड,पहचान,वेब.अंक(क्रम),नाम,शर्त,मूल्य,क्षेत्र(म,"team",१२०),प्रवाहसूची(म,"steps",५),अनिवार्य);
+    }
+}
+फलन शाखाप्रकाशित(ड: डेटाबेस, पहचान: पाठ) -> शून्य {
+    संसाधन (क: कथन = ड.तैयार("INSERT INTO flow_paths SELECT p.flow_id,f.published_version+1,p.position,p.name,p.condition_field,p.condition_value,p.team FROM flow_paths p JOIN flows f ON f.id=p.flow_id WHERE p.flow_id=? AND p.version=0")) { क.पाठरखो(१,पहचान); क.चलाओ(); }
+    संसाधन (क: कथन = ड.तैयार("INSERT INTO flow_path_steps SELECT s.flow_id,f.published_version+1,s.path_position,s.position,s.name,s.team FROM flow_path_steps s JOIN flows f ON f.id=s.flow_id WHERE s.flow_id=? AND s.version=0")) { क.पाठरखो(१,पहचान); क.चलाओ(); }
+}
+फलन शाखाचुनो(ड: डेटाबेस, प्रवाह: मानचित्र<पाठ,पाठ>, प्राथमिकता: पाठ, विभाग: पाठ) -> शून्य {
+    संसाधन (क: कथन = ड.तैयार("SELECT CAST(position AS TEXT),name,team FROM flow_paths WHERE flow_id=? AND version=? AND (condition_field='always' OR (condition_field='priority' AND condition_value=?) OR (condition_field='department' AND condition_value=?)) ORDER BY CASE WHEN position=0 THEN 1 ELSE 0 END,position LIMIT 1")) {
+        क.पाठरखो(१,प्रवाह["id"]); क.पाठरखो(२,प्रवाह["version"]); क.पाठरखो(३,प्राथमिकता); क.पाठरखो(४,विभाग);
+        यदि (!क.अगला()) { फेंको नया वेबत्रुटि(४०९,"प्रकाशित प्रवाह का पथ नहीं मिला।"); } प्रवाह["path"]=क.पाठलो(०); प्रवाह["path_name"]=क.पाठलो(१); प्रवाह["team"]=क.पाठलो(२);
+    }
+    संसाधन (क: कथन = ड.तैयार("SELECT 1 FROM flow_path_steps WHERE flow_id=? AND version=? AND path_position=?")) { क.पाठरखो(१,प्रवाह["id"]); क.पाठरखो(२,प्रवाह["version"]); क.पाठरखो(३,प्रवाह["path"]); प्रवाह["approval"]="no"; यदि (क.अगला()) { प्रवाह["approval"]="yes"; } }
+}
+फलन टिकटशाखाबनाओ(ड: डेटाबेस, पहचान: पाठ, प्रवाह: मानचित्र<पाठ,पाठ>, कार्यटीम: पाठ) -> शून्य {
+    संसाधन (क: कथन = ड.तैयार("INSERT INTO record_flow_paths VALUES (?,?,?,?,?,?)")) { क.पाठरखो(१,पहचान); क.पाठरखो(२,प्रवाह["id"]); क.पाठरखो(३,प्रवाह["version"]); क.पाठरखो(४,प्रवाह["path"]); क.पाठरखो(५,प्रवाह["path_name"]); क.पाठरखो(६,कार्यटीम); क.चलाओ(); }
+    संसाधन (क: कथन = ड.तैयार("INSERT INTO record_approval_steps(record_id,position,name,team,status) SELECT ?,position,name,COALESCE(team,?),CASE WHEN position=1 THEN 'pending' ELSE 'waiting' END FROM flow_path_steps WHERE flow_id=? AND version=? AND path_position=?")) { क.पाठरखो(१,पहचान); क.पाठरखो(२,कार्यटीम); क.पाठरखो(३,प्रवाह["id"]); क.पाठरखो(४,प्रवाह["version"]); क.पाठरखो(५,प्रवाह["path"]); क.चलाओ(); }
+    संसाधन (क: कथन = ड.तैयार("SELECT team FROM record_approval_steps WHERE record_id=? AND position=1")) { क.पाठरखो(१,पहचान); यदि (क.अगला()) { टिकटदल(ड,पहचान,क.पाठलो(०)); } }
+}
+फलन टिकटदल(ड: डेटाबेस, पहचान: पाठ, टीम: पाठ) -> शून्य {
+    संसाधन (क: कथन = ड.तैयार("UPDATE records SET assignee=CASE WHEN (SELECT team FROM record_teams WHERE record_id=records.id)<>? THEN ? ELSE assignee END,updated=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?")) { क.पाठरखो(१,टीम); क.पाठरखो(२,टीम); क.पाठरखो(३,पहचान); क.चलाओ(); }
+    संसाधन (क: कथन = ड.तैयार("UPDATE record_teams SET team=? WHERE record_id=?")) { क.पाठरखो(१,टीम); क.पाठरखो(२,पहचान); क.चलाओ(); }
+}
+फलन शाखानिर्णय(ड: डेटाबेस, पहचान: पाठ, कर्ता: पाठ, निर्णय: पाठ, कारण: पाठ, मूल: मानचित्र<पाठ,सर्ववस्तु>) -> तार्किक {
+    मान कुल: पूर्णांक=०;
+    संसाधन (क: कथन = ड.तैयार("SELECT COUNT(*) FROM record_approval_steps WHERE record_id=?")) { क.पाठरखो(१,पहचान); क.अगला(); कुल=क.पूर्णांकलो(०); } यदि (कुल==०) { लौटाओ असत्य; }
+    अभिलेखसँभालो(ड,कर्ता,पहचान);
+    मान अपेक्षित: पाठ=""; यदि (मूल.है("step")) { अपेक्षित=क्षेत्र(मूल,"step",२०); }
+    यदि (कुल>१ && अपेक्षित=="") { फेंको नया वेबत्रुटि(४२२,"वर्तमान स्वीकृति चरण की पहचान भेजें।"); }
+    मान क्रम: पाठ=""; मान शीर्षक: पाठ=""; मान टीम: पाठ="";
+    संसाधन (क: कथन = ड.तैयार("SELECT CAST(position AS TEXT),name,team FROM record_approval_steps WHERE record_id=? AND status='pending'")) {
+        क.पाठरखो(१,पहचान); यदि (!क.अगला()) { फेंको नया वेबत्रुटि(४०९,"कोई स्वीकृति चरण लंबित नहीं है।"); } क्रम=क.पाठलो(०); शीर्षक=क.पाठलो(१); टीम=क.पाठलो(२);
+    }
+    यदि (अपेक्षित!="" && अपेक्षित!=क्रम) { फेंको नया वेबत्रुटि(४०९,"स्वीकृति चरण बदल चुका है। टिकट ताज़ा करें।"); }
+    यदि (!व्यवस्थापकहै(ड,कर्ता) && खाताटीम(ड,कर्ता)!=टीम) { फेंको नया वेबत्रुटि(४०३,"यह स्वीकृति आपकी टीम की नहीं है।"); }
+    संसाधन (क: कथन = ड.तैयार("UPDATE record_approval_steps SET status=?,reviewer=?,reason=?,decided=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE record_id=? AND position=? AND status='pending'")) { क.पाठरखो(१,निर्णय); क.पाठरखो(२,कर्ता); क.पाठरखो(३,कारण); क.पाठरखो(४,पहचान); क.पाठरखो(५,क्रम); यदि (क.चलाओ()!=१) { फेंको नया वेबत्रुटि(४०९,"चरण पहले तय हो चुका है।"); } }
+    मान अगला: पाठ=""; मान अगलीटीम: पाठ="";
+    यदि (निर्णय=="approved") {
+        संसाधन (क: कथन = ड.तैयार("SELECT CAST(position AS TEXT),team FROM record_approval_steps WHERE record_id=? AND status='waiting' ORDER BY position LIMIT 1")) { क.पाठरखो(१,पहचान); यदि (क.अगला()) { अगला=क.पाठलो(०); अगलीटीम=क.पाठलो(१); } }
+    } अन्यथा {
+        संसाधन (क: कथन = ड.तैयार("UPDATE record_approval_steps SET status='skipped' WHERE record_id=? AND status='waiting'")) { क.पाठरखो(१,पहचान); क.चलाओ(); }
+    }
+    मान अवस्था: पाठ="awaiting_approval"; मान समग्र: पाठ="pending";
+    यदि (अगला!="") {
+        संसाधन (क: कथन = ड.तैयार("UPDATE record_approval_steps SET status='pending' WHERE record_id=? AND position=? AND status='waiting'")) { क.पाठरखो(१,पहचान); क.पाठरखो(२,अगला); क.चलाओ(); } टिकटदल(ड,पहचान,अगलीटीम);
+    } अन्यथा {
+        समग्र=निर्णय; अवस्था="in_progress"; यदि (निर्णय=="rejected") { अवस्था="rejected"; }
+        संसाधन (क: कथन = ड.तैयार("SELECT work_team FROM record_flow_paths WHERE record_id=?")) { क.पाठरखो(१,पहचान); यदि (!क.अगला()) { फेंको नया वेबत्रुटि(४०९,"टिकट का कार्यप्रवाह नहीं मिला।"); } टिकटदल(ड,पहचान,क.पाठलो(०)); }
+    }
+    संसाधन (क: कथन = ड.तैयार("UPDATE approvals SET status=?,reviewer=?,reason=? WHERE record_id=? AND status='pending'")) { क.पाठरखो(१,समग्र); क.पाठरखो(२,कर्ता); क.पाठरखो(३,कारण); क.पाठरखो(४,पहचान); यदि (क.चलाओ()!=१) { फेंको नया वेबत्रुटि(४०९,"स्वीकृति पहले पूरी हो चुकी है।"); } }
+    संसाधन (क: कथन = ड.तैयार("UPDATE records SET status=?,updated=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?")) { क.पाठरखो(१,अवस्था); क.पाठरखो(२,पहचान); क.चलाओ(); }
+    संसाधन (क: कथन = ड.तैयार("INSERT INTO audit(record_id,actor,action) VALUES (?,?,?)")) { क.पाठरखो(१,पहचान); क.पाठरखो(२,कर्ता); क.पाठरखो(३,"स्वीकृति चरण "+क्रम+" · "+शीर्षक+" · "+टीम+" · "+निर्णय+": "+कारण); क.चलाओ(); } लौटाओ सत्य;
+}
