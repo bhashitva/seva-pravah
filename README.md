@@ -25,7 +25,7 @@ administrators see everything. Action permissions are checked in addition to thi
 record scope. User administration is reserved for administrators. This release
 does not provide multiple isolated organizations in one database.
 
-## Flow designer / प्रवाह डिज़ाइनर
+## Flow editor / प्रवाह संपादक
 
 As an administrator, open **कार्यप्रवाह → ＋ नया प्रवाह**. Name the flow,
 choose a ticket type and optional priority condition, select a service team,
