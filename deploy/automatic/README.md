@@ -31,6 +31,21 @@ environment. Deployment is a pull-based pipeline: no inbound webhook, SSH secret
 or permanent GitHub deployment key is needed. Public GitHub metadata is read by
 the VPS without authentication; GitHub API unavailability delays deployment.
 
+The verifier logs the failing endpoint and underlying network/TLS error, the
+observed revision while waiting, and an exact `VERIFIED <SHA>` result on success.
+It bounds HTTP attempts by the remaining verification deadline and requires all
+health/content checks even when Python optimization is enabled. TLS certificate
+validation remains enabled.
+
+For network failures, run **Deployment network diagnostics** in Actions, or
+`python3 scripts/diagnose_release.py` from the failing network. It compares DNS,
+TCP ports 80/443, certificate-validated TLS, urllib and IPv4 curl without secrets.
+The same diagnostic runs on PRs that change release scripts or deployment
+workflows. If DNS works but TCP times out, inspect VPS network controls; on
+Hostinger, verify that the assigned firewall's existing HTTP/HTTPS accept rules
+are synchronized with the VPS. Recheck connectivity from a GitHub runner after
+synchronization. Retries alone cannot repair dropped TCP connections.
+
 Newer main commits supersede older pending ones. A superseded run can report a
 deployment failure rather than deploying old code over a newer release. Investigate
 failed production jobs and VPS logs; a green CI alone is not a successful deploy.
