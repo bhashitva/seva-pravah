@@ -6,15 +6,25 @@ on:
       - '.github/workflows/deployment-diagnostics.yml'
       - '.github/workflows/deploy.yml'
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Runner network to diagnose
+        type: choice
+        default: windows-2025
+        options:
+          - windows-2025
+          - ubuntu-24.04
 permissions:
   contents: read
 jobs:
   network:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner == 'ubuntu-24.04' && 'ubuntu-24.04' || 'windows-2025' }}
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
       - name: Diagnose public DNS, TCP, verified TLS and HTTPS
-        run: python3 scripts/diagnose_release.py
+        run: python scripts/diagnose_release.py
+      - name: Check release gate and verifier behavior on this runner
+        run: python -m unittest discover -s tests -p "ci_*.py" -v

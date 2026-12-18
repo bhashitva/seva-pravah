@@ -22,8 +22,12 @@ jobs:
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_repository.full_name == github.repository
-    runs-on: ubuntu-24.04
+    # Keep public HTTPS verification on Azure; multi-cloud Linux AWS paths timed out.
+    runs-on: windows-2025
     timeout-minutes: 16
+    defaults:
+      run:
+        shell: bash
     environment:
       name: production
       url: https://itsm.bhashitva.org
@@ -36,8 +40,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           REVISION: ${{ github.event.workflow_run.head_sha }}
-        run: python3 deploy/automatic/ci_gate.py "$REVISION"
+        run: python deploy/automatic/ci_gate.py "$REVISION"
       - name: Wait for VPS and verify deployed revision over HTTPS
         env:
           REVISION: ${{ github.event.workflow_run.head_sha }}
-        run: python3 scripts/verify_release.py "$REVISION" --timeout 840
+        run: python scripts/verify_release.py "$REVISION" --timeout 840
