@@ -13,6 +13,8 @@ This is a working initial product, not a complete replica of ServiceNow.
 - Change/procurement approval gates enforced in Bhash with explicit approval permissions.
 - SQLite CMDB assets, directed dependencies and transitive impact views.
 - Service catalog, built-in knowledge articles and documented routing rules.
+- Administrator flow designer with visual stage previews, draft/publish/pause,
+  versioned type/priority rules, team routing and approval gates.
 - PBKDF2 password hashing, session rotation, CSRF and Origin validation, secure production cookies.
 - Devanagari account administration: create/edit users, role presets, permission grants,
   activation/deactivation, password resets and account audit history.
@@ -22,6 +24,30 @@ service roles see their own tickets plus tickets assigned to their team, and act
 administrators see everything. Action permissions are checked in addition to this
 record scope. User administration is reserved for administrators. This release
 does not provide multiple isolated organizations in one database.
+
+## Flow designer / प्रवाह डिज़ाइनर
+
+As an administrator, open **कार्यप्रवाह → ＋ नया प्रवाह**. Name the flow,
+choose a ticket type and optional priority condition, select a service team,
+and choose whether approval is required. Review the four-stage preview, then
+choose **प्रारूप सहेजें** and **प्रकाशित करें** on its card. **रोकें** stops
+applying it to new tickets; existing tickets retain their team, approval and history.
+
+Draft edits do not change the currently published version. Publishing creates an
+immutable snapshot; each matching ticket stores its flow/version and an audit entry.
+Version history and administrator activity are available in the designer. Concurrent
+edits are rejected and require a refresh. Two active flows cannot have identical
+type/priority conditions. An exact priority match takes precedence over the same
+type's all-priorities flow; only one flow executes per new ticket. The existing
+rules apply if none matches. An administrator's explicit team selection on a ticket
+overrides routing. Change and procurement approvals remain mandatory.
+
+The first designer supports a fixed sequence: creation condition → team routing →
+optional single approval → existing resolution/closure lifecycle. It does not yet
+support arbitrary graph branches, multiple sequential approvals, scripts, scheduled
+triggers or external actions. Flow definitions and publication APIs require an active
+administrator role on the server, even when a different role has account permissions.
+No custom flow is enabled by the database migration.
 
 ## User management / उपयोगकर्ता प्रबंधन
 
@@ -156,7 +182,7 @@ browser context; mutation scenarios use separate fixture tickets.
 The nine workflow scenarios run in all five projects. Three additional mobile
 checks cover portrait login, horizontal navigation, page overflow, responsive
 filters, inline assignment, ticket dialogs and landscape resizing: 51 workflow/layout checks.
-Five accessibility scenarios run in each project as well: 76 checks in total.
+Five accessibility scenarios and the flow-designer lifecycle scenario run in each project as well: 81 checks in total.
 Mobile devices are emulated; these runs do not replace physical-device QA.
 CI runs one project per matrix job with `fail-fast: false`, so every result is
 reported. The existing **CI passed** gate requires the entire matrix to succeed.
@@ -169,7 +195,7 @@ form names, required-field focus, Tab/Shift+Tab order, keyboard login/navigation
 the skip link, visible focus, all five modal dialogs, focus containment,
 Escape/Cancel dismissal, return to the opener, and inline-assignment focus after
 refresh. Scans cover login, personal tickets, the team queue, user administration,
-and record/user/password/team dialogs. No rules or page regions are exempted.
+and record/user/password/team dialogs. The flow-designer scenario also scans its empty view, editor and published view and checks dialog keyboard focus. No rules or page regions are exempted.
 Run just these checks with `npm run test:accessibility -- --project=chromium`.
 Dedicated fixture identities keep authentication throttling enabled. Automated
 checks do not certify complete WCAG compliance; screen-reader testing and manual
