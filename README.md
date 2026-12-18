@@ -269,7 +269,8 @@ CI requires these checks and the language scenarios on all five existing browser
 projects before deployment. The full browser matrix now contains 116 scenarios,
 including returning-session persistence, unavailable storage, keyboard selection,
 translated dialog accessibility, original ticket content, role restrictions, and
-team assignment after switching languages.
+team assignment after switching languages. All ten languages are also checked
+at a 320-pixel viewport so long Indic words cannot widen the login grid.
 
 ### API and deployment checks
 

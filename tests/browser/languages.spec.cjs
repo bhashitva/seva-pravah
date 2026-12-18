@@ -35,11 +35,16 @@ test('all ten languages have native choices, translated login, and a persistent 
   await page.reload();
   await expect(page.locator('#login-language')).toHaveValue('ta');
   const stored=await page.context().storageState();
-  const returning=await browser.newContext({storageState:stored});
+  const returning=await browser.newContext({storageState:stored,viewport:{width:320,height:800}});
   const next=await returning.newPage();
   await next.goto(page.url());
   await expect(next.locator('html')).toHaveAttribute('lang','ta');
   await expect(next.locator('#login-title')).toHaveText(label('ta','आपका स्वागत है'));
+  for(const code of ['hi','en','bn','mr','gu','or','ta','te','ml','kn']){
+    await change(next,code,true);
+    expect(await next.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  }
+  await change(next,'ta',true);
   const accessibility=await new AxeBuilder({page:next}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();
   expect(accessibility.violations).toEqual([]);
   expect(await next.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
