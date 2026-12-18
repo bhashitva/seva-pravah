@@ -59,3 +59,8 @@ class ReleaseVerifier(unittest.TestCase):
         for revision,timeout in [('bad',1),(SHA,0),(SHA,-1)]:
             with patch.object(release,'read') as read,self.assertRaises(ValueError):release.verify(revision,timeout)
             read.assert_not_called()
+
+    def test_http_status_is_preserved_in_failure_message(self):
+        error=urllib.error.HTTPError(release.ORIGIN+'/version',503,'Service Unavailable',{},None)
+        with patch.object(release.urllib.request,'urlopen',side_effect=error),self.assertRaisesRegex(ConnectionError,'/version: HTTP 503: Service Unavailable'):
+            release.read('/version')

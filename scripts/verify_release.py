@@ -14,6 +14,8 @@ def read(path, timeout=15):
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return response.read().decode('utf-8').strip()
+    except urllib.error.HTTPError as error:
+        raise ConnectionError(f'{path}: HTTP {error.code}: {error.reason}') from error
     except urllib.error.URLError as error:
         reason = error.reason
         raise ConnectionError(f'{path}: {type(reason).__name__}: {reason}') from error

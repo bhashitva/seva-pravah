@@ -5,6 +5,7 @@ import os
 import socket
 import ssl
 import subprocess
+import sys
 import urllib.error
 import urllib.request
 
@@ -50,5 +51,8 @@ if __name__ == '__main__':
               ('tcp-443', lambda: tcp(443)), ('tcp-80', lambda: tcp(80)), ('tls', tls),
               ('urllib-default', http), ('urllib-agent', lambda: http('seva-pravah-release-verifier/1.0')), ('curl-ipv4', curl)]
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(probes)) as pool:
-        for result in pool.map(lambda item: probe(*item), probes):
+        results=list(pool.map(lambda item: probe(*item), probes))
+        for result in results:
             print(json.dumps(result, ensure_ascii=True), flush=True)
+    if any('error' in result for result in results if result['probe']!='tcp-80') or any(result.get('result',{}).get('exit',0) for result in results if result['probe']=='curl-ipv4'):
+        sys.exit(1)
