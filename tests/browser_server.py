@@ -23,7 +23,7 @@ def login(name):
 
 def seed():
     admin=login('manager')
-    for team in ['शाखा समीक्षा दल','शाखा मंजूरी दल']:
+    for team in ['शाखा समीक्षा दल','शाखा मंजूरी दल','हिन्दी परीक्षण']:
         assert admin.call('/api/teams','POST',{'name':team})[0]==201
     for name,role,team,active,permissions in [
         ('alice','viewer','सेवा डेस्क',True,['records.write']),
@@ -41,12 +41,17 @@ def seed():
         ('flow-user','viewer','',True,['records.write']),
         ('flow-admin','admin','',True,['records.write','approvals.manage','assets.manage','users.manage']),
         ('a11y-user','viewer','',True,['records.write']),
+        ('locale-user','viewer','',True,['records.write']),
+        ('locale-agent','agent','हिन्दी परीक्षण',True,['records.write']),
+        ('locale-colleague','agent','हिन्दी परीक्षण',True,['records.write']),
+        ('locale-admin','admin','',True,['records.write','approvals.manage','assets.manage','users.manage']),
         ('a11y-admin','admin','',True,['records.write','approvals.manage','assets.manage','users.manage'])]:
         body=dict(username=name,display_name=name,role=role,team=team,active=active,permissions=permissions,password=PASSWORD)
         assert admin.call('/api/users','POST',body)[0]==201
     sessions={name:login(name) for name in ['alice','bob','agent']}
     sessions['manager']=admin
     sessions['a11y-user']=login('a11y-user')
+    sessions['locale-user']=login('locale-user')
     records=[('alice','मेरा नेटवर्क टिकट','incident'),('alice','मेरी कर्मचारी सेवा','hr'),
              ('bob','बॉब का निजी टिकट','incident'),('agent','एजेंट का अपना टिकट','incident'),
              ('agent','एजेंट का कर्मचारी अनुरोध','hr'),('manager','मानव संसाधन गोपनीय','hr'),
@@ -55,10 +60,14 @@ def seed():
              ('manager','मोबाइल आवंटन परीक्षण','hr'),
              ('bob','मोबाइल कर्मचारी सेवा','hr'),
              ('a11y-user','सुगम्यता का अपना टिकट','incident'),
-             ('manager','सुगम्यता आवंटन परीक्षण','incident')]
+             ('manager','सुगम्यता आवंटन परीक्षण','incident'),
+             ('locale-user','नया','incident'),
+             ('manager','भाषा आवंटन','incident')]
     for owner,title,kind in records:
         code,result=sessions[owner].call('/api/records','POST',dict(kind=kind,title=title,description=title,department='आईटी',priority='3',ci=''))
         assert code==201,(code,result)
+        if title=='भाषा आवंटन':
+            assert admin.call('/api/records/'+result['id']+'/team','POST',{'team':'हिन्दी परीक्षण'})[0]==204
         if title=='बंद टिकट परीक्षण':
             for status in ['resolved','closed']:
                 assert admin.call('/api/records/'+result['id'],'PUT',dict(status=status,assignee='agent'))[0]==204

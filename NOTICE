@@ -4,3 +4,9 @@ It is not affiliated with ServiceNow and includes no ServiceNow source code or l
 Authentication scaffolding in src/main.bhash is adapted from the authenticated
 notes example in https://github.com/bhashitva/bhash, licensed under Apache-2.0.
 Copyright Bhash contributors. See licenses/BHASH-APACHE-2.0.txt.
+
+Initial Indian-language translation drafts were assisted by Meta AI's NLLB-200
+distilled 600M model, with application terminology edited in the text catalogs.
+Model: https://huggingface.co/facebook/nllb-200-distilled-600M
+The model has a CC-BY-NC-4.0 license. Model weights and inference libraries are
+not distributed with this application or used by the deployed application.

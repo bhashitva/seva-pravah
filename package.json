@@ -5,6 +5,8 @@
   "scripts": {
     "test:browser": "playwright test",
     "test:accessibility": "playwright test tests/browser/accessibility.spec.cjs",
+    "test:languages": "playwright test tests/browser/languages.spec.cjs",
+    "check:languages": "node scripts/build-locales.cjs --check && node --test tests/i18n-core.cjs",
     "test:browser:report": "playwright show-report test-results/browser-report"
   },
   "devDependencies": {
