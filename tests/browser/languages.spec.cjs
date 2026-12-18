@@ -35,11 +35,16 @@ test('all ten languages have native choices, translated login, and a persistent 
   await page.reload();
   await expect(page.locator('#login-language')).toHaveValue('ta');
   const stored=await page.context().storageState();
-  const returning=await browser.newContext({storageState:stored});
+  const returning=await browser.newContext({storageState:stored,viewport:{width:320,height:800}});
   const next=await returning.newPage();
   await next.goto(page.url());
   await expect(next.locator('html')).toHaveAttribute('lang','ta');
   await expect(next.locator('#login-title')).toHaveText(label('ta','आपका स्वागत है'));
+  for(const code of ['hi','en','bn','mr','gu','or','ta','te','ml','kn']){
+    await change(next,code,true);
+    expect(await next.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  }
+  await change(next,'ta',true);
   const accessibility=await new AxeBuilder({page:next}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();
   expect(accessibility.violations).toEqual([]);
   expect(await next.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
@@ -84,8 +89,9 @@ test('translated ticket views preserve user content, filters, sign-in, and recor
   await page.keyboard.press('Escape');
   await expect(page.locator('#new-record')).toBeFocused();
   await page.locator('#logout').click();
+  await expect(page.locator('#login-screen')).toBeVisible();
   await expect(page.locator('#login-language')).toHaveValue('bn');
-  await page.reload();await signIn(page,'locale-user');
+  await openLogin(page,'/#my-tickets');await signIn(page,'locale-user');
   await expect(page.locator('#page-title')).toHaveText(label('bn','मेरे टिकट'));
 });
 test('translated administrator screens retain user roles and flow editor form labels',async({page})=>{
@@ -97,7 +103,12 @@ test('translated administrator screens retain user roles and flow editor form la
   await expect(page.getByLabel('Full name',{exact:true})).toBeVisible();
   await expect(page.getByRole('combobox',{name:'Role',exact:true})).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(page.locator('#user-dialog')).not.toBeVisible();
+  const flows=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/flows'&&r.request().method()==='GET');
   await page.locator('#navigation a[href="#workflows"]').click();
+  const flowResponse=await flows;
+  expect(flowResponse.status()).toBe(200);
+  await flowResponse.finished();
   await expect(page.getByRole('heading',{name:'Flow editor',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'＋ New flow',exact:true}).click();
   await expect(page.getByLabel('Flow name',{exact:true})).toBeVisible();
