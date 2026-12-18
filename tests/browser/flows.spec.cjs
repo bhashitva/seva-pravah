@@ -23,6 +23,7 @@ test('admin designs, publishes, versions and pauses a flow with accessible Devan
   await dialog.getByRole('combobox',{name:'स्वीकृति चरण',exact:true}).selectOption('yes');
   await expect(dialog.locator('#flow-preview')).toContainText('सुरक्षा दल');
   const bounds=await dialog.boundingBox();expect(bounds.width).toBeLessThanOrEqual(page.viewportSize().width);
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await scan(page,info,'editor');
   await dialog.getByRole('button',{name:'प्रारूप सहेजें',exact:true}).click();
   await expect(dialog).toBeHidden();
