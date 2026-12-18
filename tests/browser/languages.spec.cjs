@@ -89,8 +89,9 @@ test('translated ticket views preserve user content, filters, sign-in, and recor
   await page.keyboard.press('Escape');
   await expect(page.locator('#new-record')).toBeFocused();
   await page.locator('#logout').click();
+  await expect(page.locator('#login-screen')).toBeVisible();
   await expect(page.locator('#login-language')).toHaveValue('bn');
-  await page.reload();await signIn(page,'locale-user');
+  await openLogin(page,'/#my-tickets');await signIn(page,'locale-user');
   await expect(page.locator('#page-title')).toHaveText(label('bn','मेरे टिकट'));
 });
 test('translated administrator screens retain user roles and flow editor form labels',async({page})=>{
@@ -102,7 +103,12 @@ test('translated administrator screens retain user roles and flow editor form la
   await expect(page.getByLabel('Full name',{exact:true})).toBeVisible();
   await expect(page.getByRole('combobox',{name:'Role',exact:true})).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(page.locator('#user-dialog')).not.toBeVisible();
+  const flows=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/flows'&&r.request().method()==='GET');
   await page.locator('#navigation a[href="#workflows"]').click();
+  const flowResponse=await flows;
+  expect(flowResponse.status()).toBe(200);
+  await flowResponse.finished();
   await expect(page.getByRole('heading',{name:'Flow editor',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'＋ New flow',exact:true}).click();
   await expect(page.getByLabel('Flow name',{exact:true})).toBeVisible();
