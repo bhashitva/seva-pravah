@@ -210,7 +210,9 @@ browser context; mutation scenarios use separate fixture tickets.
 The nine workflow scenarios run in all five projects. Three additional mobile
 checks cover portrait login, horizontal navigation, page overflow, responsive
 filters, inline assignment, ticket dialogs and landscape resizing: 51 workflow/layout checks.
-Five accessibility scenarios, the flow-designer lifecycle, and two branch/approval scenarios run in each project as well: 91 checks in total.
+Five accessibility scenarios, the flow-designer lifecycle, two branch/approval
+scenarios, and five language scenarios run in each project as well: 116 checks
+in total.
 Mobile devices are emulated; these runs do not replace physical-device QA.
 CI runs one project per matrix job with `fail-fast: false`, so every result is
 reported. The existing **CI passed** gate requires the entire matrix to succeed.
@@ -234,6 +236,40 @@ the `browser-results-<project>` artifacts for seven days. Reports are also avail
 under `test-results/browser-report/` with `npm run test:browser:report`. These
 artifacts contain only the disposable test accounts and records. Database files,
 browser output and `node_modules` are excluded from Git and Docker build contexts.
+
+### Display languages
+
+Hindi is the default display language. The language dropdown on both sign-in and
+the workspace also offers English, Bengali, Marathi, Gujarati, Odia, Tamil,
+Telugu, Malayalam, and Kannada, using their native names. The last selection is
+stored in this browser's `localStorage` under `seva-pravah.language` and restored
+on return, including after sign-out. It is a browser preference, not an account
+setting. If browser storage is unavailable, switching still works for the current
+page. Invalid saved values fall back to Hindi.
+
+Navigation, forms, dialogs, built-in help, status labels, dates, counters, and
+known validation messages follow the selection. Ticket content, comments, audit
+entries, account/team names, saved flow names, and other entered data retain their
+original language. Switching preserves the current view, ticket filters, and
+pending inline assignee selection. Permissions and stored API enum values do not
+depend on the display language.
+
+Translations are bundled with the app; there is no runtime translation service.
+Hindi messages are the source keys. Edit `public/locales/<language>.json`, then
+run `node scripts/build-locales.cjs` to regenerate `public/locales.js`. The other
+Indian-language catalogs began as machine-assisted translations, with core
+navigation and action terminology reviewed for consistency; native-speaker
+editorial improvements can be made directly in these files.
+
+`npm run check:languages` checks all nine translated catalogs for exact message
+coverage, template placeholders, unexpected markup, and a current generated
+bundle, then tests safe interpolation and preservation of user content.
+`npm run test:languages -- --project=chromium` runs the language browser scenarios.
+CI requires these checks and the language scenarios on all five existing browser
+projects before deployment. The full browser matrix now contains 116 scenarios,
+including returning-session persistence, unavailable storage, keyboard selection,
+translated dialog accessibility, original ticket content, role restrictions, and
+team assignment after switching languages.
 
 ### API and deployment checks
 
@@ -287,7 +323,8 @@ the previous image if deployment health checks fail.
 The deployment timer is enabled: new commits on `main` are checked automatically
 within approximately one minute, followed by build and health-check time.
 
-This release provides fixed workflow rules, not a visual workflow editor.
+Administrators can create and publish workflows in the flow editor, with conditional
+branches, sequential approval steps, team routing, version history, and previews.
 It does not include generative AI, real monitoring/discovery, SSO/MFA, integrations,
 attachments, outbound email, password recovery or enterprise tenant isolation.
 Knowledge articles are bundled reference content. CMDB relationships are entered

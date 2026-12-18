@@ -82,6 +82,9 @@
                 स्थिर अ: वेबअनुप्रयोग = नया वेबअनुप्रयोग(); स्थिर प्रवेश: प्रवेशचालक = नया प्रवेशचालक(ड,म,रक्षक);
                 अ.जोड़ो("GET","/",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो(त.पढ़ो("page","public/index.html")),"text/html; charset=utf-8"));
                 अ.जोड़ो("GET","/app.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो(त.पढ़ो("script","public/app.js")),"text/javascript; charset=utf-8"));
+                अ.जोड़ो("GET","/locales.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/locales.js"),"text/javascript; charset=utf-8"));
+                अ.जोड़ो("GET","/i18n-core.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/i18n-core.js"),"text/javascript; charset=utf-8"));
+                अ.जोड़ो("GET","/i18n.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/i18n.js"),"text/javascript; charset=utf-8"));
                 अ.जोड़ो("GET","/users.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/users.js"),"text/javascript; charset=utf-8"));
                 अ.जोड़ो("GET","/flow-paths.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/flow-paths.js"),"text/javascript; charset=utf-8"));
                 अ.जोड़ो("GET","/flows.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/flows.js"),"text/javascript; charset=utf-8"));

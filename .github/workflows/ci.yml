@@ -25,11 +25,17 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '22'
+      - run: npm ci --ignore-scripts
       - run: |
           node --check public/app.js
           node --check public/users.js
           node --check public/flows.js
           node --check public/flow-paths.js
+          node --check public/i18n.js
+          node --check public/i18n-core.js
+          node --check public/locales.js
+          node scripts/build-locales.cjs --check
+          node --test tests/i18n-core.cjs
           bash -n scripts/build.sh deploy/automatic/*.sh
           git diff --check HEAD
           python3 -m unittest discover -s tests -p 'ci_*.py' -v
