@@ -63,6 +63,7 @@
         एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS users(username TEXT PRIMARY KEY NOT NULL,password_hash TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('reader','admin')))");
         योजनाबनाओ(ड);
         खातायोजना(ड);
+        प्रवाहयोजना(ड);
         स्थिर नाम: पाठ = त.पढ़ो("init-user","");
         यदि (नाम!="") {
             स्थिर कूट: पाठ = विन्यास.परिवेश("BHASH_INITIAL_PASSWORD",""); स्थिर भूमिका: पाठ = त.पढ़ो("role","reader");
@@ -82,6 +83,7 @@
                 अ.जोड़ो("GET","/",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो(त.पढ़ो("page","public/index.html")),"text/html; charset=utf-8"));
                 अ.जोड़ो("GET","/app.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो(त.पढ़ो("script","public/app.js")),"text/javascript; charset=utf-8"));
                 अ.जोड़ो("GET","/users.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/users.js"),"text/javascript; charset=utf-8"));
+                अ.जोड़ो("GET","/flows.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/flows.js"),"text/javascript; charset=utf-8"));
                 अ.जोड़ो("GET","/style.css",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो(त.पढ़ो("style","public/style.css")),"text/css; charset=utf-8"));
                 अ.जोड़ो("GET","/session",प्रवेश); अ.जोड़ो("POST","/login",प्रवेश); अ.जोड़ो("POST","/logout",प्रवेश);
                 स्थिर सेवा: सेवाचालक = नया सेवाचालक(ड,म);
@@ -98,6 +100,9 @@
                 अ.जोड़ो("POST","/api/relations",नया अनुमतिचालक(ड,म,"assets.manage",सेवा));
                 अ.जोड़ो("POST","/api/approvals/:id",नया अनुमतिचालक(ड,म,"approvals.manage",सेवा));
                 स्थिर खाते: अनुमतिचालक = नया अनुमतिचालक(ड,म,"users.manage",नया उपयोगकर्ताचालक(ड,म));
+                स्थिर प्रवाह: अनुमतिचालक = नया अनुमतिचालक(ड,म,"",नया प्रवाहचालक(ड,म));
+                अ.जोड़ो("GET","/api/flows",प्रवाह); अ.जोड़ो("POST","/api/flows",प्रवाह);
+                अ.जोड़ो("PUT","/api/flows/:id",प्रवाह); अ.जोड़ो("POST","/api/flows/:id/publish",प्रवाह); अ.जोड़ो("POST","/api/flows/:id/pause",प्रवाह);
                 अ.जोड़ो("GET","/api/users",खाते); अ.जोड़ो("POST","/api/users",खाते);
                 अ.जोड़ो("POST","/api/teams",खाते);
                 अ.जोड़ो("PUT","/api/users/:username",खाते); अ.जोड़ो("POST","/api/users/:username/password",खाते);

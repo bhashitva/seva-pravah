@@ -1,0 +1,61 @@
+आयात मानक.वेब; आयात मानक.वेबचालक; आयात मानक.वेबअनुरोध; आयात मानक.वेबउत्तर; आयात मानक.वेबत्रुटि;
+आयात मानक.डेटाबेस; आयात मानक.कथन; आयात मानक.लेनदेन; आयात मानक.सत्र; आयात मानक.सत्रप्रबंधक;
+आयात मानक.पाठ्य;
+
+फलन प्रवाहयोजना(ड: डेटाबेस) -> शून्य {
+    एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS flows(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,kind TEXT NOT NULL,priority TEXT NOT NULL,team TEXT NOT NULL REFERENCES teams(name),approval TEXT NOT NULL CHECK(approval IN ('yes','no')),revision INTEGER NOT NULL DEFAULT 1,published_version INTEGER NOT NULL DEFAULT 0,active INTEGER NOT NULL DEFAULT 0,updated TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')))");
+    एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS flow_versions(flow_id INTEGER NOT NULL REFERENCES flows(id),version INTEGER NOT NULL,name TEXT NOT NULL,kind TEXT NOT NULL,priority TEXT NOT NULL,team TEXT NOT NULL REFERENCES teams(name),approval TEXT NOT NULL,PRIMARY KEY(flow_id,version))");
+    एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS flow_audit(id INTEGER PRIMARY KEY,flow_id INTEGER NOT NULL REFERENCES flows(id),actor TEXT NOT NULL,action TEXT NOT NULL,created TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')))");
+    एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS record_flows(record_id INTEGER PRIMARY KEY REFERENCES records(id),flow_id INTEGER NOT NULL,version INTEGER NOT NULL,FOREIGN KEY(flow_id,version) REFERENCES flow_versions(flow_id,version))");
+}
+फलन प्रवाहमिलाओ(ड: डेटाबेस, प्रकार: पाठ, प्राथमिकता: पाठ) -> मानचित्र<पाठ,पाठ> {
+    स्थिर फल: मानचित्र<पाठ,पाठ> = नया मानचित्र<पाठ,पाठ>();
+    संसाधन (क: कथन = ड.तैयार("SELECT CAST(v.flow_id AS TEXT),CAST(v.version AS TEXT),v.name,v.team,v.approval FROM flows f JOIN flow_versions v ON v.flow_id=f.id AND v.version=f.published_version WHERE f.active=1 AND v.kind=? AND (v.priority='' OR v.priority=?) ORDER BY CASE WHEN v.priority='' THEN 1 ELSE 0 END,f.id LIMIT 1")) {
+        क.पाठरखो(१,प्रकार); क.पाठरखो(२,प्राथमिकता); यदि (क.अगला()) { फल["id"]=क.पाठलो(०); फल["version"]=क.पाठलो(१); फल["name"]=क.पाठलो(२); फल["team"]=क.पाठलो(३); फल["approval"]=क.पाठलो(४); }
+    } लौटाओ फल;
+}
+वर्ग प्रवाहचालक पालन वेबचालक {
+    निजी मान ड: डेटाबेस; निजी मान म: सत्रप्रबंधक;
+    सार्वजनिक निर्माता(ड: डेटाबेस, म: सत्रप्रबंधक) { यह.ड=ड; यह.म=म; }
+    सार्वजनिक फलन संभालो(अ: वेबअनुरोध) -> वेबउत्तर {
+        स्थिर स: सत्र = म.अधिकृत(अ,""); स्थिर कर्ता: पाठ = स.उपयोगकर्ता();
+        यदि (!व्यवस्थापकहै(ड,कर्ता)) { फेंको नया वेबत्रुटि(४०३,"प्रवाह डिज़ाइनर केवल व्यवस्थापक के लिए है।"); }
+        यदि (अ.विधि=="GET") {
+            स्थिर फल: मानचित्र<पाठ,सर्ववस्तु> = नया मानचित्र<पाठ,सर्ववस्तु>();
+            फल["flows"]=पंक्तियाँ(ड,"SELECT CAST(id AS TEXT),name,kind,priority,team,approval,CAST(revision AS TEXT),CAST(published_version AS TEXT),CAST(active AS TEXT),updated FROM flows ORDER BY id DESC LIMIT 1000",नया सूची<पाठ>{"id","name","kind","priority","team","approval","revision","published_version","active","updated"});
+            फल["versions"]=पंक्तियाँ(ड,"SELECT CAST(flow_id AS TEXT),CAST(version AS TEXT),name,kind,priority,team,approval FROM flow_versions ORDER BY flow_id,version DESC LIMIT 5000",नया सूची<पाठ>{"flow_id","version","name","kind","priority","team","approval"});
+            फल["audit"]=पंक्तियाँ(ड,"SELECT CAST(flow_id AS TEXT),actor,action,created FROM flow_audit ORDER BY id DESC LIMIT 100",नया सूची<पाठ>{"flow_id","actor","action","created"}); लौटाओ वेब.जेसन(२००,फल);
+        }
+        स्थिर मूल: मानचित्र<पाठ,सर्ववस्तु> = वस्तुलो(अ); मान पहचान: पाठ = "";
+        यदि (अ.पथमान.है("id")) { पहचान=अ.पथमान["id"]; }
+        मान कार्य: पाठ = "प्रारूप सहेजा";
+        संसाधन (ल: लेनदेन = ड.लेनदेन()) {
+            यदि (पहचान!="") {
+                स्थिर अपेक्षित: पाठ = क्षेत्र(मूल,"revision",२०);
+                संसाधन (क: कथन = ड.तैयार("SELECT CAST(revision AS TEXT),CAST(published_version AS TEXT) FROM flows WHERE id=?")) {
+                    क.पाठरखो(१,पहचान); यदि (!क.अगला()) { फेंको नया वेबत्रुटि(४०४,"प्रवाह नहीं मिला।"); }
+                    यदि (क.पाठलो(०)!=अपेक्षित) { फेंको नया वेबत्रुटि(४०९,"प्रवाह बदल चुका है। सूची ताज़ा करें।"); }
+                }
+            }
+            यदि (अ.पथ=="/api/flows" || अ.विधि=="PUT") {
+                स्थिर नाम: पाठ = क्षेत्र(मूल,"name",१२०); स्थिर प्रकार: पाठ = क्षेत्र(मूल,"kind",४०); स्थिर प्राथमिकता: पाठ = क्षेत्र(मूल,"priority",१०); स्थिर टीम: पाठ = क्षेत्र(मूल,"team",१२०); स्थिर स्वीकृति: पाठ = क्षेत्र(मूल,"approval",१०);
+                यदि (नाम=="" || !मान्यविकल्प(प्रकार,नया सूची<पाठ>{"incident","problem","change","request","hr","security","customer","procurement"}) || !मान्यविकल्प(प्राथमिकता,नया सूची<पाठ>{"","1","2","3","4"}) || !मान्यविकल्प(स्वीकृति,नया सूची<पाठ>{"yes","no"})) { फेंको नया वेबत्रुटि(४२२,"नाम, शर्त और चरण जाँचें।"); } टीमजाँच(ड,टीम);
+                यदि ((प्रकार=="change" || प्रकार=="procurement") && स्वीकृति!="yes") { फेंको नया वेबत्रुटि(४२२,"परिवर्तन और खरीद में स्वीकृति अनिवार्य है।"); }
+                यदि (पहचान=="") {
+                    संसाधन (क: कथन = ड.तैयार("INSERT INTO flows(name,kind,priority,team,approval) VALUES (?,?,?,?,?)")) { क.पाठरखो(१,नाम); क.पाठरखो(२,प्रकार); क.पाठरखो(३,प्राथमिकता); क.पाठरखो(४,टीम); क.पाठरखो(५,स्वीकृति); क.चलाओ(); }
+                    संसाधन (क: कथन = ड.तैयार("SELECT CAST(last_insert_rowid() AS TEXT)")) { क.अगला(); पहचान=क.पाठलो(०); }
+                } अन्यथा {
+                    संसाधन (क: कथन = ड.तैयार("UPDATE flows SET name=?,kind=?,priority=?,team=?,approval=?,revision=revision+1,updated=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?")) { क.पाठरखो(१,नाम); क.पाठरखो(२,प्रकार); क.पाठरखो(३,प्राथमिकता); क.पाठरखो(४,टीम); क.पाठरखो(५,स्वीकृति); क.पाठरखो(६,पहचान); क.चलाओ(); }
+                }
+            } अन्यथा यदि (पाठ्य.अंत(अ.पथ,"/publish")) {
+                संसाधन (क: कथन = ड.तैयार("SELECT 1 FROM flows draft JOIN flows live ON live.id<>draft.id AND live.active=1 JOIN flow_versions v ON v.flow_id=live.id AND v.version=live.published_version WHERE draft.id=? AND draft.kind=v.kind AND draft.priority=v.priority")) { क.पाठरखो(१,पहचान); यदि (क.अगला()) { फेंको नया वेबत्रुटि(४०९,"इस प्रकार और प्राथमिकता का प्रवाह पहले से सक्रिय है। पहले उसे रोकें।"); } }
+                संसाधन (क: कथन = ड.तैयार("INSERT INTO flow_versions(flow_id,version,name,kind,priority,team,approval) SELECT id,published_version+1,name,kind,priority,team,approval FROM flows WHERE id=?")) { क.पाठरखो(१,पहचान); क.चलाओ(); }
+                संसाधन (क: कथन = ड.तैयार("UPDATE flows SET published_version=published_version+1,active=1,revision=revision+1,updated=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?")) { क.पाठरखो(१,पहचान); क.चलाओ(); } कार्य="नया संस्करण प्रकाशित";
+            } अन्यथा {
+                संसाधन (क: कथन = ड.तैयार("UPDATE flows SET active=0,revision=revision+1,updated=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?")) { क.पाठरखो(१,पहचान); क.चलाओ(); } कार्य="प्रवाह रोका";
+            }
+            संसाधन (क: कथन = ड.तैयार("INSERT INTO flow_audit(flow_id,actor,action) VALUES (?,?,?)")) { क.पाठरखो(१,पहचान); क.पाठरखो(२,कर्ता); क.पाठरखो(३,कार्य); क.चलाओ(); } ल.सहेजो();
+        }
+        स्थिर फल: मानचित्र<पाठ,सर्ववस्तु> = नया मानचित्र<पाठ,सर्ववस्तु>(); फल["id"]=पहचान; लौटाओ वेब.जेसन(२००,फल);
+    }
+}

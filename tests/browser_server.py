@@ -32,6 +32,8 @@ def seed():
         ('readonly','agent','सेवा डेस्क',True,[]),
         ('inactive','agent','सेवा डेस्क',False,['records.write']),
         ('unassigned','agent','',True,['records.write']),
+        ('flow-user','viewer','',True,['records.write']),
+        ('flow-admin','admin','',True,['records.write','approvals.manage','assets.manage','users.manage']),
         ('a11y-user','viewer','',True,['records.write']),
         ('a11y-admin','admin','',True,['records.write','approvals.manage','assets.manage','users.manage'])]:
         body=dict(username=name,display_name=name,role=role,team=team,active=active,permissions=permissions,password=PASSWORD)
