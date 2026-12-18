@@ -37,7 +37,16 @@ It bounds HTTP attempts by the remaining verification deadline and requires all
 health/content checks even when Python optimization is enabled. TLS certificate
 validation remains enabled.
 
-For network failures, run **Deployment network diagnostics** in Actions, or
+Public HTTPS verification uses `windows-2025` with Bash and Python. GitHub's
+standard Linux pool can schedule jobs on AWS or Azure; repeated probes from AWS
+workers timed out connecting to the VPS while Azure workers succeeded. The
+read-only verifier uses the Azure-hosted Windows pool to avoid that failing
+network path. Application builds and all required browser/API tests stay on
+Linux. Exact-main, merged-PR, CI and HTTPS health/content checks are unchanged.
+See [GitHub's cloud-host documentation](https://docs.github.com/en/actions/concepts/runners/github-hosted-runners).
+
+For network failures, run **Deployment network diagnostics** in Actions (Windows
+by default; Ubuntu can be selected for comparison), or
 `python3 scripts/diagnose_release.py` from the failing network. It compares DNS,
 TCP ports 80/443, certificate-validated TLS, urllib and IPv4 curl without secrets.
 The same diagnostic runs on PRs that change release scripts or deployment
