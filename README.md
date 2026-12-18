@@ -53,7 +53,8 @@ steps up/down with the labeled buttons. The preview shows the resulting order.
 Each step names its reviewing team; **काम सँभालने वाली टीम** uses that path's final
 work team. While approval is pending, the ticket is assigned to the current review
 team. Only an authorized member of that team (with `approvals.manage`) or an active
-administrator can decide the current step. The server checks the submitted step
+administrator can decide the current step. Approval permission is required for
+administrators too. The server checks the submitted step
 number to reject stale or out-of-order decisions. Approving advances exactly one
 step; only the final approval releases work. Rejection stops the sequence and marks
 later steps skipped. The ticket then returns to the work team. Existing creator/team

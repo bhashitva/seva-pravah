@@ -28,6 +28,13 @@ test('Devanagari designer edits conditional paths and ordered approval steps acc
   await branch.getByRole('combobox',{name:'शाखा १ की कार्य टीम',exact:true}).selectOption('मानव संसाधन');
   await branch.getByRole('button',{name:'＋ स्वीकृति चरण जोड़ें',exact:true}).click();
   await branch.getByRole('textbox',{name:'शाखा १ · स्वीकृति १ का नाम',exact:true}).fill('वित्त समीक्षा');
+  await dialog.getByRole('button',{name:'＋ शर्त वाली शाखा जोड़ें',exact:true}).click();
+  await dialog.getByRole('textbox',{name:'शाखा २ का नाम',exact:true}).fill('त्वरित रास्ता');
+  await dialog.locator('[data-path="2"]').getByRole('button',{name:'शाखा ऊपर करें',exact:true}).click();
+  await expect(dialog.getByRole('textbox',{name:'शाखा १ का नाम',exact:true})).toHaveValue('त्वरित रास्ता');
+  await dialog.locator('[data-path="1"]').getByRole('button',{name:'शाखा नीचे करें',exact:true}).click();
+  await expect(dialog.getByRole('textbox',{name:'शाखा १ का नाम',exact:true})).toHaveValue('वित्त का रास्ता');
+  await dialog.locator('[data-path="2"]').getByRole('button',{name:'शाखा हटाएँ',exact:true}).click();
   await expect(dialog.locator('#flow-preview')).toContainText('यदि विभाग = वित्त');
   const bounds=await dialog.boundingBox();expect(bounds.width).toBeLessThanOrEqual(page.viewportSize().width);expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await scan(page,info,'branch-editor');
