@@ -29,7 +29,7 @@ class FlowScriptSteps(unittest.TestCase):
             return 'मान ग = कुल(खोजो("u_flowlog", [], १००)); जोड़ो("u_flowlog", [["u_marker", "'+marker+'"], ["u_order", ग + १], ["u_actor", संदर्भ.user.username]]);'
         def script(name,after,mode='sync',code=None):
             return dict(name=name,after_step=str(after),mode=mode,source=code or source(name))
-        start=script('start',0,code='बदलो("records", [["id", "=", वर्तमान.id]], [["u_flow_score", ५]]); '+source('start'))
+        start=script('start',0,code='यदि (वर्तमान.team != "सेवा डेस्क") { रद्द("Workflow team context missing"); } बदलो("records", [["id", "=", वर्तमान.id]], [["u_flow_score", ५]]); '+source('start'))
         check=script('check',0,code='यदि (वर्तमान.u_flow_score != ५) { रद्द("Earlier script change missing"); } मान प = खोजो("record_approval_steps", [["record_id", "=", वर्तमान.id]]); यदि (कुल(प) != २) { रद्द("Approval snapshot missing"); } '+source('check'))
         draft=dict(name='Script workflow',kind='incident',priority='',team='सेवा डेस्क',approval='yes',steps=[dict(name='Review one',team=''),dict(name='Review two',team='')],scripts=[script('middle',1),start,check,script('finish',2,'async')],branches=[dict(name='Urgent branch',field='priority',value='1',team='सेवा डेस्क',steps=[],scripts=[script('branch',0)])])
         draft['scripts'][0]['source']='मान प = खोजो("record_approval_steps", [["record_id", "=", वर्तमान.id], ["position", "=", १], ["status", "=", "approved"]]); यदि (कुल(प) != १) { रद्द("Updated approval missing"); } '+source('middle')
@@ -44,7 +44,7 @@ class FlowScriptSteps(unittest.TestCase):
         def save(value):self.ok(admin,f'/api/flows/{fid}','PUT',{**value,'revision':row()['revision']})
         def publish():self.ok(admin,f'/api/flows/{fid}/publish','POST',dict(revision=row()['revision']))
         def create(client=admin,priority='2',expected=201):
-            code,result=client.call('/api/records','POST',dict(kind='incident',title='Workflow script fixture',description='',department='IT',priority=priority,ci=''))
+            code,result=client.call('/api/records','POST',dict(kind='incident',title='Workflow script fixture',description='',department='IT',priority=priority,ci='',custom={'u_flow_score':0}))
             self.assertEqual(code,expected,result);return result['id'] if code==201 else result
         def detail(identity,client=admin):return self.ok(client,'/api/records/'+identity)
         def approve(identity,step,status='approved',expected=204):return self.ok(admin,'/api/approvals/'+identity,'POST',dict(status=status,reason='Fixture decision',step=str(step)),expected)
