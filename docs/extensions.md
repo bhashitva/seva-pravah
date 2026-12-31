@@ -140,7 +140,8 @@ two-second interrupt deadline; operation host calls have a three-second deadline
 Source is limited to 64 KiB. Queries return at most 100 rows, mutations affect at
 most 1,000 matched rows and require an explicit condition. Working copies cap each
 table at 10,000 authorized rows and total copied data at 8 MiB. There are at most
-16 synchronous matches per event, nesting depth three, two concurrent debug sessions,
+16 matches per event/mode, synchronous nesting and asynchronous chain depth three,
+1,000 queued/running background jobs, two concurrent debug sessions,
 100 authored rules, 32 custom tables, and 80 total columns per extensible table.
 The interface reports exceeded limits; it does not silently scan unlimited data.
 
@@ -152,3 +153,6 @@ publicly exposed; the capability host binds loopback and rejects unauthenticated
 Production uses the same supervisor inside the non-root container and existing volume.
 CI requires interpreter/data tests, real Bhash transaction/job/debug tests, and
 Chromium/Firefox/WebKit desktop/mobile browser and accessibility tests before deployment.
+The Bhash asynchronous socket listener admits at most 16 connections. Business
+handlers remain serialized on one Bhash dispatcher; idle speculative browser
+connections cannot block a Worker download or a subsequent API request.

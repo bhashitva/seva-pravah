@@ -36,7 +36,9 @@ class Platform:
         finally:db.close()
     def validation(self,source):
         if not isinstance(source,str) or len(source.encode())>65536:fail('Source limit is 64 KiB')
-        return VedicRuntime(lambda *_:fail('Validation cannot call host APIs')).invoke('validate',{'source':source})
+        runtime=VedicRuntime(lambda *_:fail('Validation cannot call host APIs'))
+        try:return runtime.invoke('validate',{'source':source})
+        finally:runtime.close()
     def definition(self,db,body,who,identity=None):
         result={k:body.get(k) for k in ['name','target','table','operation','timing','mode','source']}
         if not isinstance(result['name'],str) or not 1<=len(result['name'])<=120:fail('A rule name is required')
@@ -163,11 +165,15 @@ class Platform:
             error.runs=engine.runs if 'engine' in locals() else [];raise
         finally:shadow.close()
 
+    def close_session(self,session):
+        execution=session.get('execution')
+        if execution:execution.runtime.close();session['execution']=None
+        session['shadow'].close();session['source'].close()
     def reap(self):
         with self.session_lock:
             for identity,session in list(self.sessions.items()):
                 if time.monotonic()-session['touched']>(60 if session.get('kind')=='client_operation' else 600) and session['lock'].acquire(False):
-                    session['shadow'].close();session['source'].close();del self.sessions[identity]
+                    self.close_session(session);del self.sessions[identity]
     def client_start(self,who,body):
         self.reap();source=connect(self.path);user=actor(source,who)
         table=body.get('table');operation=body.get('operation')
@@ -207,6 +213,7 @@ class Platform:
                 session={'owner':who,'source':source,'shadow':shadow,'engine':engine,'target':target,'touched':time.monotonic(),'lock':threading.Lock()}
                 if target=='server':
                     execution,result=engine.start(rule,current,body.get('previous'),True,body.get('breakpoints',[]));session['execution']=execution
+                    if result['state']!='paused':execution.runtime.close();session['execution']=None
                 elif target=='client':
                     if not isinstance(rule['source'],str) or len(rule['source'].encode())>65536:shadow.close();source.close();fail('Source limit exceeded')
                     result={'request':{'source':rule['source'],'current':current,'previous':body.get('previous'),'context':engine.context(table,rule['operation'],rule['timing']),'debug':True,'breakpoints':body.get('breakpoints',[])}}
@@ -226,12 +233,16 @@ class Platform:
         try:
             session['touched']=time.monotonic();engine=session['engine'];engine.deadline=time.monotonic()+3
             if action=='stop':
-                session['shadow'].close();session['source'].close()
+                self.close_session(session)
                 with self.session_lock:self.sessions.pop(identity,None)
                 return {'state':'stopped'}
             if action=='data' and session['target']=='client':return {'value':engine.host(body['op'],body.get('args',[]))}
             if action!='resume' or session['target']!='server':fail('Invalid debugger action')
-            result=session['execution'].runtime.invoke('resume',body)
+            execution=session.get('execution')
+            if not execution:fail('Debugger execution already finished',409)
+            try:result=execution.runtime.invoke('resume',body)
+            except BaseException:execution.runtime.close();session['execution']=None;raise
+            if result['state']!='paused':execution.runtime.close();session['execution']=None
             return {'id':identity,'target':'server','result':result,'messages':engine.messages}
         finally:session['lock'].release()
 

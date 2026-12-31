@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import threading
 import time
+import weakref
 import wasmtime
 
 WASM=Path(__file__).resolve().parents[1]/'public'/'vedic-runtime.wasm'
@@ -31,9 +32,16 @@ class VedicRuntime:
         self.host=host;self.store=wasmtime.Store(engine)
         self.store.set_limits(memory_size=16*1024*1024,table_elements=4096,instances=1,tables=1,memories=1)
         linker=wasmtime.Linker(engine)
-        linker.define_func('seva','call',wasmtime.FuncType([wasmtime.ValType.i32(),wasmtime.ValType.i32()],[wasmtime.ValType.i64()]),self._call,access_caller=True)
-        self.instance=linker.instantiate(self.store,module)
-        self.exports=self.instance.exports(self.store)
+        reference=weakref.ref(self)
+        def callback(caller,ptr,length):return reference()._call(caller,ptr,length)
+        try:
+            linker.define_func('seva','call',wasmtime.FuncType([wasmtime.ValType.i32(),wasmtime.ValType.i32()],[wasmtime.ValType.i64()]),callback,access_caller=True)
+            self.instance=linker.instantiate(self.store,module)
+            self.exports=self.instance.exports(self.store)
+        except BaseException:self.store.close();raise
+        finally:linker.close()
+
+    def close(self):self.store.close()
 
     def _call(self,caller,ptr,length):
         memory=caller.get('memory')

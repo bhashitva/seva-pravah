@@ -10,3 +10,4 @@ $expected = ((Get-Content .tooling/compiler/bhash.sha256) -split '\s+')[0]
 if ((Get-FileHash .tooling/compiler/bhash.jar -Algorithm SHA256).Hash.ToLower() -ne $expected) { throw 'Compiler checksum mismatch' }
 java '-Dstdout.encoding=UTF-8' '-Dstderr.encoding=UTF-8' -jar .tooling/compiler/bhash.jar compile . -o build/seva.jar
 if ($LASTEXITCODE -ne 0) { throw 'Bhash compilation failed' }
+& "$PSScriptRoot/build-runtime.ps1"

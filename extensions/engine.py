@@ -70,7 +70,7 @@ class Execution:
 class RuleEngine:
     def __init__(self,db,who,access=None,metadata=None,deadline=None):
         self.db=db;self.metadata=metadata or db;self.who=who;self.access=access or DataAccess(db,who)
-        self.deadline=deadline or time.monotonic()+3;self.depth=0;self.messages=[];self.runs=[];self.abort_message=None
+        self.deadline=deadline or time.monotonic()+3;self.depth=0;self.async_depth=0;self.messages=[];self.runs=[];self.abort_message=None
     def check(self):
         actor(self.access.policy_db,self.who)
         if time.monotonic()>self.deadline:fail('Operation script deadline exceeded')
@@ -98,11 +98,13 @@ class RuleEngine:
     def start(self,rule,current,previous=None,debug=False,breakpoints=None):
         self.check();self.abort_message=None
         runtime=VedicRuntime(self.host)
-        result=runtime.invoke('start',{'source':rule['source'],'current':current,'previous':previous,'context':self.context(rule['table'],rule['operation'],rule['timing']),'debug':debug,'breakpoints':breakpoints or []})
+        try:result=runtime.invoke('start',{'source':rule['source'],'current':current,'previous':previous,'context':self.context(rule['table'],rule['operation'],rule['timing']),'debug':debug,'breakpoints':breakpoints or []})
+        except BaseException:runtime.close();raise
         return Execution(rule,runtime,deepcopy(current),deepcopy(previous)),result
 
     def evaluate(self,rule,current,previous):
-        _,result=self.start(rule,current,previous)
+        execution,result=self.start(rule,current,previous)
+        execution.runtime.close()
         result['messages']=deepcopy(self.messages)
         self.runs.append({'rule_id':rule['id'],'version':rule['version'],'table':rule['table'],'record_id':current.get('id'),'state':result['state'],'details':result})
         if result['state']!='completed':
@@ -126,8 +128,14 @@ class RuleEngine:
         finally:self.depth-=1
 
     def enqueue(self,table,operation,current,previous):
-        for rule in active_rules(self.metadata,table,operation,'after','async','server'):
-            payload=encoded({'table':table,'operation':operation,'current':current,'previous':previous})
+        matches=active_rules(self.metadata,table,operation,'after','async','server')
+        if len(matches)>16:fail('At most 16 asynchronous rules may match an operation')
+        if matches and self.async_depth>=3:fail('Asynchronous rule chain limit exceeded')
+        for rule in matches:
+            queued=self.metadata.execute("SELECT count(*) FROM ext_jobs WHERE state IN ('pending','running')").fetchone()[0]
+            if self.db is not self.metadata:queued+=self.db.execute("SELECT count(*) FROM ext_jobs WHERE state IN ('pending','running')").fetchone()[0]
+            if queued>=1000:fail('Background queue capacity reached')
+            payload=encoded({'table':table,'operation':operation,'current':current,'previous':previous,'async_depth':self.async_depth+1})
             if len(payload.encode())>131072:fail('Async context limit exceeded')
             now=stamp()
             self.access.execute('INSERT INTO ext_jobs(id,rule_id,version,actor,payload,available,created) VALUES (?,?,?,?,?,?,?)',[str(uuid.uuid4()),rule['id'],rule['version'],self.who,payload,now,now],1)

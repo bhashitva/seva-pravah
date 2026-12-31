@@ -47,6 +47,9 @@ class ExtensionPlatform(unittest.TestCase):
         return self.ok(c,'/api/records','POST',dict(kind='incident',title=title,description='Vedic fixture',priority='3',department='IT',ci=''),201)['id']
     def data(self,c,op,*args):return self.ok(c,'/api/extensions/data','POST',dict(op=op,args=list(args),request_id=secrets.token_hex(16)))['value']
     def test_platform_end_to_end(self):
+        # Speculative browser connections must not block a Worker runtime download.
+        with socket.create_connection(('127.0.0.1',self.port),timeout=2):
+            time.sleep(.05);started=time.monotonic();self.assertEqual(Client(self.origin).call('/health')[0],200);self.assertLess(time.monotonic()-started,3)
         c=self.login();schema=self.ok(c,'/api/extensions/schema');self.assertTrue(any(t['name']=='records' and t['extendable'] for t in schema['tables']))
         self.ok(c,'/api/users','POST',dict(username='script-user',display_name='Script user',password=self.password,role='viewer',team='',active=True,permissions=['records.write']),201)
         user=self.login('script-user');self.assertEqual(user.call('/api/extensions/schema')[0],403)
@@ -81,6 +84,13 @@ class ExtensionPlatform(unittest.TestCase):
             if jobs and jobs[0]['state']in ['succeeded','failed']:break
             time.sleep(.1)
         self.assertEqual(jobs[0]['state'],'succeeded',jobs);self.assertEqual(self.data(user,'query','u_orders',[['u_value','=',42]])[0]['created_by'],'script-user');self.pause(c,jobrule)
+        recursive=self.ok(c,'/api/extensions/rules','POST',dict(name='Bound async recursion',target='server',table='u_orders',operation='create',timing='after',mode='async',source='जोड़ो("u_orders", [["u_value", ९००]]);'))
+        self.ok(c,f"/api/extensions/rules/{recursive['id']}/publish",'POST',{'revision':recursive['revision']});self.data(user,'insert','u_orders',[['u_value',900]])
+        for _ in range(100):
+            chain=[j for j in self.ok(c,'/api/extensions/jobs')['jobs'] if j['rule_id']==recursive['id']]
+            if any(j['state']=='failed' for j in chain):break
+            time.sleep(.1)
+        self.assertTrue(any(j['state']=='failed' for j in chain),chain);self.assertLessEqual(len(self.data(user,'query','u_orders',[['u_value','=',900]])),3);self.pause(c,recursive)
         # Real debug stepping keeps its VM and working copy; writes never reach live rows.
         debug=self.ok(c,'/api/extensions/debug','POST',dict(target='server',table='u_orders',source='मान x = १;\nजोड़ो("u_orders", [["u_value", ७७]]);\nवद(x);',current={}))
         self.assertEqual(debug['result']['state'],'paused');identity=debug['id']

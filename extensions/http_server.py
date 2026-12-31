@@ -44,7 +44,7 @@ def worker(platform):
                 db.execute("UPDATE ext_jobs SET state='cancelled',error='Rule paused' WHERE id=?",(job['id'],));db.execute('COMMIT');continue
             rule=json.loads(rule_row['definition']);rule['version']=job['version'];payload=json.loads(job['payload'])
             if payload['current'].get('id') and payload['operation']!='delete':record(db,job['actor'],payload['table'],payload['current']['id'])
-            engine=RuleEngine(db,job['actor']);original=payload['current'];result=engine.evaluate(rule,original,payload['previous'])
+            engine=RuleEngine(db,job['actor']);engine.async_depth=payload.get('async_depth',1);original=payload['current'];result=engine.evaluate(rule,original,payload['previous'])
             if result!=original:fail('Async after-rule current is read-only; use CRUD capabilities')
             engine.persist_runs(payload['table'],original)
             db.execute("UPDATE ext_jobs SET state='succeeded',lease=NULL,error=NULL WHERE id=?",(job['id'],));bump(db);db.execute('COMMIT')

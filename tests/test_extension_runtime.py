@@ -1,7 +1,13 @@
 import unittest
+import gc
+import weakref
 from extensions.runtime import VedicRuntime
 
 class VedicExecution(unittest.TestCase):
+    def test_runtime_releases_host_callbacks_and_memory(self):
+        runtime=VedicRuntime(lambda *_:[]);reference=weakref.ref(runtime)
+        self.assertEqual(runtime.invoke('start',{'source':'वद("cleanup");','current':{}})['state'],'completed')
+        runtime.close();del runtime;gc.collect();self.assertIsNone(reference())
     def test_actual_language_values_host_calls_and_record_changes(self):
         calls=[]
         def host(op,args):calls.append((op,args));return [{'name':'मूल','count':3}]
