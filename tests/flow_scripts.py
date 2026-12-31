@@ -4,6 +4,8 @@ import time
 import os
 import socket
 import subprocess
+import sqlite3
+import threading
 import unittest
 from extension_platform import ExtensionPlatform
 from integration import APP_JAR,Client,ROOT
@@ -15,6 +17,26 @@ class FlowScriptSteps(unittest.TestCase):
     login=ExtensionPlatform.login
     ok=ExtensionPlatform.ok
     data=ExtensionPlatform.data
+
+    def test_worker_writes_do_not_break_ticket_transactions(self):
+        admin=self.login();stop=threading.Event();writes=[];errors=[]
+        def worker_writes():
+            db=sqlite3.connect(self.db,timeout=10,isolation_level=None)
+            try:
+                db.execute("INSERT INTO ext_meta(key,value) VALUES ('concurrency_probe',0)")
+                while not stop.is_set():
+                    # Job leases can commit writes without changing data_revision.
+                    db.execute("UPDATE ext_meta SET value=value+1 WHERE key='concurrency_probe'")
+                    writes.append(1);stop.wait(.0002)
+            except Exception as error:errors.append(error)
+            finally:
+                db.execute("DELETE FROM ext_meta WHERE key='concurrency_probe'");db.close()
+        thread=threading.Thread(target=worker_writes);thread.start()
+        try:
+            for index in range(120):
+                self.ok(admin,'/api/records','POST',dict(kind='customer',title=f'Concurrent workflow {index}',description='',priority='4',department='IT',ci=''),201)
+        finally:stop.set();thread.join(timeout=15)
+        self.assertFalse(thread.is_alive());self.assertFalse(errors,errors);self.assertGreater(len(writes),20)
 
     def test_versioned_steps_transactions_jobs_and_scope(self):
         admin=self.login()
