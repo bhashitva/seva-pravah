@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -45,6 +46,8 @@ def seed():
         ('locale-agent','agent','हिन्दी परीक्षण',True,['records.write']),
         ('locale-colleague','agent','हिन्दी परीक्षण',True,['records.write']),
         ('locale-admin','admin','',True,['records.write','approvals.manage','assets.manage','users.manage']),
+        ('studio-admin','admin','',True,['records.write','approvals.manage','assets.manage','users.manage']),
+        ('studio-user','viewer','',True,['records.write']),
         ('a11y-admin','admin','',True,['records.write','approvals.manage','assets.manage','users.manage'])]:
         body=dict(username=name,display_name=name,role=role,team=team,active=active,permissions=permissions,password=PASSWORD)
         assert admin.call('/api/users','POST',body)[0]==201
@@ -101,7 +104,8 @@ def main():
         env=dict(os.environ,BHASH_INITIAL_PASSWORD=PASSWORD)
         subprocess.run(['java','-jar',APP_JAR,f'--db={db}','--init-user=manager','--role=admin'],env=env,check=True,capture_output=True)
         with (ROOT/f'test-results/browser-server-{port}.log').open('wb') as log:
-            server=subprocess.Popen(['java','-jar',APP_JAR,f'--db={db}',f'--port={port}','--host=127.0.0.1','--local=true'],stdout=log,stderr=subprocess.STDOUT)
+            env.update(SEVA_TEST_JAR=str((ROOT/APP_JAR).resolve()),SEVA_EXTENSION_PORT=str(port+100))
+            server=subprocess.Popen([sys.executable,'scripts/start_platform.py',f'--db={db}',f'--port={port}','--host=127.0.0.1','--local=true'],env=env,stdout=log,stderr=subprocess.STDOUT)
             try:
                 for _ in range(100):
                     if server.poll() is not None:raise RuntimeError('Fixture server exited; see browser-server.log')
@@ -114,7 +118,9 @@ def main():
                 print(f'Disposable browser fixture ready on loopback port {port}',flush=True)
                 with HTTPServer(('127.0.0.1',port+1),Ready) as ready:ready.serve_forever()
             finally:
-                if server.poll() is None:server.terminate()
+                if server.poll() is None:
+                    if os.name=='nt':subprocess.run(['taskkill','/PID',str(server.pid),'/T','/F'],capture_output=True)
+                    else:server.terminate()
                 server.wait(timeout=20)
 
 

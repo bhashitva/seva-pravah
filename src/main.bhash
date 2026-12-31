@@ -49,12 +49,17 @@
     सार्वजनिक निर्माता(सामग्री: पाठ, प्रकार: पाठ) { यह.सामग्री = सामग्री; यह.प्रकार = प्रकार; }
     सार्वजनिक फलन संभालो(अ: वेबअनुरोध) -> वेबउत्तर { स्थिर उ: वेबउत्तर = वेब.पाठउत्तर(२००,सामग्री); उ.शीर्षरखो("Content-Type",प्रकार); लौटाओ उ; }
 }
+वर्ग स्थिरबाइटपृष्ठ पालन वेबचालक {
+    निजी मान सामग्री: बाइटबफ़र; निजी मान प्रकार: पाठ;
+    सार्वजनिक निर्माता(सामग्री: बाइटबफ़र, प्रकार: पाठ) { यह.सामग्री=सामग्री; यह.प्रकार=प्रकार; }
+    सार्वजनिक फलन संभालो(अ: वेबअनुरोध) -> वेबउत्तर { स्थिर उ: वेबउत्तर = नया वेबउत्तर(२००,सामग्री); उ.शीर्षरखो("Content-Type",प्रकार); लौटाओ उ; }
+}
 वर्ग पृष्ठसुरक्षा पालन वेबचालक {
     निजी मान चालक: वेबचालक;
     सार्वजनिक निर्माता(चालक: वेबचालक) { यह.चालक = चालक; }
     सार्वजनिक फलन संभालो(अ: वेबअनुरोध) -> वेबउत्तर {
         स्थिर उ: वेबउत्तर = चालक.संभालो(अ);
-        उ.शीर्षरखो("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"); लौटाओ उ;
+        उ.शीर्षरखो("Content-Security-Policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"); लौटाओ उ;
     }
 }
 फलन मुख्य() -> शून्य {
@@ -64,6 +69,7 @@
         योजनाबनाओ(ड);
         खातायोजना(ड);
         प्रवाहयोजना(ड);
+        विस्तारआरंभ();
         स्थिर नाम: पाठ = त.पढ़ो("init-user","");
         यदि (नाम!="") {
             स्थिर कूट: पाठ = विन्यास.परिवेश("BHASH_INITIAL_PASSWORD",""); स्थिर भूमिका: पाठ = त.पढ़ो("role","reader");
@@ -88,6 +94,17 @@
                 अ.जोड़ो("GET","/users.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/users.js"),"text/javascript; charset=utf-8"));
                 अ.जोड़ो("GET","/flow-paths.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/flow-paths.js"),"text/javascript; charset=utf-8"));
                 अ.जोड़ो("GET","/flows.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/flows.js"),"text/javascript; charset=utf-8"));
+                अ.जोड़ो("GET","/extensions.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/extensions.js"),"text/javascript; charset=utf-8"));
+                अ.जोड़ो("GET","/vedic-worker.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/vedic-worker.js"),"text/javascript; charset=utf-8"));
+                अ.जोड़ो("GET","/developer-studio.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/developer-studio.js"),"text/javascript; charset=utf-8"));
+                अ.जोड़ो("GET","/vedic-runtime.wasm",नया स्थिरबाइटपृष्ठ(फ़ाइल.बाइटपढ़ो("public/vedic-runtime.wasm"),"application/wasm"));
+                स्थिर विस्तारद्वार: विस्तारचालक = नया विस्तारचालक(म);
+                अ.जोड़ो("GET","/api/extensions/:resource",विस्तारद्वार);
+                अ.जोड़ो("GET","/api/extensions/:resource/:id",विस्तारद्वार);
+                अ.जोड़ो("POST","/api/extensions/:resource",विस्तारद्वार);
+                अ.जोड़ो("POST","/api/extensions/:resource/:id",विस्तारद्वार);
+                अ.जोड़ो("PUT","/api/extensions/:resource/:id",विस्तारद्वार);
+                अ.जोड़ो("POST","/api/extensions/:resource/:id/:action",विस्तारद्वार);
                 अ.जोड़ो("GET","/style.css",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो(त.पढ़ो("style","public/style.css")),"text/css; charset=utf-8"));
                 अ.जोड़ो("GET","/session",प्रवेश); अ.जोड़ो("POST","/login",प्रवेश); अ.जोड़ो("POST","/logout",प्रवेश);
                 स्थिर सेवा: सेवाचालक = नया सेवाचालक(ड,म);

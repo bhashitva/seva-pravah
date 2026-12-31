@@ -15,6 +15,9 @@ This is a working initial product, not a complete replica of ServiceNow.
 - Service catalog, built-in knowledge articles and documented routing rules.
 - Administrator flow designer with conditional branches, sequential team approvals,
   visual previews, draft/publish/pause and immutable published versions.
+- Administrator Vedic development center: client/server rules, transactional hooks,
+  durable async jobs, typed table extensions/CRUD, and live stepping in isolated debuggers.
+  See [the extension developer guide](docs/extensions.md) for examples and access rules.
 - PBKDF2 password hashing, session rotation, CSRF and Origin validation, secure production cookies.
 - Devanagari account administration: create/edit users, role presets, permission grants,
   activation/deactivation, password resets and account audit history.
@@ -165,7 +168,7 @@ CMDB assets and team names remain shared reference data; ticket contents are sco
 ```powershell
 ./scripts/build.ps1
 $env:BHASH_INITIAL_PASSWORD = Read-Host 'Choose an admin password (12+ characters)' -MaskInput
-java -jar build/seva.jar --db=data/seva.db --init-user=manoj --role=admin
+java -jar build/seva.jar --db=data/seva.db --init-user=developer --role=admin
 Remove-Item Env:BHASH_INITIAL_PASSWORD
 java -jar build/seva.jar --local=true --port=8087
 ```
@@ -295,18 +298,15 @@ changes, and verify filtering of all ticket-related collections after restart.
 
 ## Deployment
 
-Target: `itsm.bhashitva.org`, VPS `2.24.100.88` (Hostinger ID `1672358`).
-The application is deployed at https://itsm.bhashitva.org. The initial username
-is `manoj`; its generated password is in the ignored local `data/admin-access.txt`.
-Do not include that file in deployment archives or share it publicly.
-Deployment metadata and the pre-change gateway backup path are recorded in
-`.hostinger/deployment.json`.
+The application is deployed at https://itsm.bhashitva.org.
+Keep infrastructure identifiers, administrator credentials and backup locations
+in private deployment records. Exclude credential files from deployment archives
+and source control.
 Inspect the existing gateway and container configuration before deploying.
-`Dockerfile` builds Bhash from source. The root `compose.yaml` joins the existing
-`bhash-playground_public` Docker network. The gateway is Caddy, despite the
-Hostinger OS template description mentioning Traefik. Add the site block in
-`deploy/Caddyfile.example` to `/opt/bhash/deploy/playground/Caddyfile`, validate it,
-and reload Caddy. Do not start a second gateway on 80/443.
+`Dockerfile` builds Bhash and the Vedic runtime from source. The root `compose.yaml`
+joins the configured external Docker network. Add the site block in
+`deploy/Caddyfile.example` to the existing gateway's Caddy configuration, validate
+it, and reload Caddy. Do not start a second gateway on 80/443.
 `deploy/seva-flow.service` is an alternative template for a non-Docker deployment.
 Keep the application port private and terminate TLS at the existing gateway.
 

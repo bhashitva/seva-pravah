@@ -34,9 +34,13 @@ jobs:
           node --check public/i18n.js
           node --check public/i18n-core.js
           node --check public/locales.js
+          node --check public/extensions.js
+          node --check public/vedic-worker.js
+          node --check public/developer-studio.js
           node scripts/build-locales.cjs --check
           node --test tests/i18n-core.cjs
-          bash -n scripts/build.sh deploy/automatic/*.sh
+          bash -n scripts/build.sh scripts/build-runtime.sh deploy/automatic/*.sh
+          python3 -m compileall -q extensions scripts/start_platform.py
           git diff --check HEAD
           python3 -m unittest discover -s tests -p 'ci_*.py' -v
           python3 tests/autodeploy.py
@@ -55,6 +59,15 @@ jobs:
           java-version: '21'
       - name: Compile verified Bhash compiler
         run: bash scripts/build.sh
+      - name: Install isolated Vedic capability host
+        run: python3 -m pip install -r extensions/requirements.txt
+      - name: Real Vedic runtime, data permissions, transactions, async jobs and debugger tests
+        run: |
+          python3 -m unittest discover -s tests -p 'test_extension_*.py' -v
+          python3 -m unittest -v extension_platform.ExtensionPlatform
+        env:
+          SEVA_TEST_JAR: build/seva.jar
+          PYTHONPATH: .:tests
       - name: Workflow, user, record and assignment integration tests
         run: python3 -m unittest -v integration.WorkflowIntegration users.UserManagement record_access.RecordAccess assignment.Assignment flow_designer.FlowDesigner flow_branches.FlowBranches
         env:
@@ -115,6 +128,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps ${{ matrix.engine }}
       - run: bash scripts/build.sh
+      - run: python3 -m pip install -r extensions/requirements.txt
       - name: Workflows, responsive layouts, axe scans and keyboard accessibility
         run: npm run test:browser -- --project=${{ matrix.project }}
         env:
