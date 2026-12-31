@@ -75,6 +75,8 @@
                 अ.सामग्री=पाठ्य.यूटीएफ८(जेसन.पाठबनाओ(योजना["input"]));
             }
             संसाधन (ल: लेनदेन = ड.लेनदेन()) {
+                // Reserve the writer before validation reads; WAL read-to-write upgrades cannot wait.
+                यदि (सक्रिय) { एसक्यूएल(ड,"UPDATE ext_meta SET value=value WHERE key='data_revision'"); }
                 यदि (सक्रिय) { विस्तारयोजनाजाँचो(ड,योजना); विस्तारलागू(ड,योजना); }
                 स्थिर उत्तर: वेबउत्तर = यह.बदलो(अ,स,नाम);
                 मान पहचान: पाठ = लक्ष्य["id"];
