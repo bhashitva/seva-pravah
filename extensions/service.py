@@ -165,10 +165,12 @@ class Platform:
             if operation=='create' and table=='records':shadow.access.allow_current=current['id']
             custom=plan['input'].get('custom',{})
             if custom:
+                current_team=current.get('team','')
                 if not current.get('id'):fail('The record id is required for custom fields')
                 identity=int(current['id']) if table=='records' else current['id']
                 shadow.access.mutate(table,[['id','=',identity]],[[k,v] for k,v in custom.items()])
                 current=shadow.access.query(table,[['id','=',identity]],1)[0]
+                if table=='records':current['team']=current_team
             engine.rules(table,operation,'after',current,plan['previous'] or None)
             if table=='records':current=execute_steps(engine,body.get('workflow'),operation,plan['input'],current,plan['previous'] or None)
             engine.enqueue(table,operation,current,plan['previous'] or None);engine.persist_runs(table,current)
