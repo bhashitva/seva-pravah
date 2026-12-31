@@ -10,6 +10,7 @@ import uuid
 from .data import (CORE,DataAccess,PlatformError,actor,bump,columns,connect,define_column,define_table,encoded,fail,initialize,quote,schema,stamp,table_info,version)
 from .engine import RuleEngine,Shadow,active_rules
 from .runtime import VedicRuntime
+from .workflows import execute_steps,job_receipt
 
 OPERATIONS={'create','update','delete','assign','team','comment','approve','load','change'}
 FIELDS={'create':{'records':{'kind','title','description','priority','department','ci','team'},'assets':{'id','name','kind','owner','status'},'relations':{'source','target'}},'update':{'records':{'status','assignee'}},'assign':{'records':{'assignee'}},'team':{'records':{'team'}},'comment':{'records':{'text'}},'approve':{'records':{'status','reason'}}}
@@ -39,6 +40,16 @@ class Platform:
         runtime=VedicRuntime(lambda *_:fail('Validation cannot call host APIs'))
         try:return runtime.invoke('validate',{'source':source})
         finally:runtime.close()
+    def validate_workflow(self,db,who,body):
+        actor(db,who,True);scripts=body.get('scripts');deadline=time.monotonic()+3
+        if not isinstance(scripts,list) or len(scripts)>16:fail('Workflow script limit exceeded')
+        for step in scripts:
+            if time.monotonic()>deadline:fail('Workflow validation deadline exceeded')
+            source=step.get('source')
+            if not isinstance(source,str) or not 1<=len(source.encode())<=8192:fail('Workflow source limit is 8 KiB per step')
+            result=self.validation(source)
+            if not result.get('valid'):fail('Invalid Vedic step '+str(step.get('name',''))+': '+encoded(result.get('logs',[]))[:1600])
+        return {'valid':True}
     def definition(self,db,body,who,identity=None):
         result={k:body.get(k) for k in ['name','target','table','operation','timing','mode','source']}
         if not isinstance(result['name'],str) or not 1<=len(result['name'])<=120:fail('A rule name is required')
@@ -159,6 +170,7 @@ class Platform:
                 shadow.access.mutate(table,[['id','=',identity]],[[k,v] for k,v in custom.items()])
                 current=shadow.access.query(table,[['id','=',identity]],1)[0]
             engine.rules(table,operation,'after',current,plan['previous'] or None)
+            if table=='records':current=execute_steps(engine,body.get('workflow'),operation,plan['input'],current,plan['previous'] or None)
             engine.enqueue(table,operation,current,plan['previous'] or None);engine.persist_runs(table,current)
             return {'operations':shadow.access.operations,'messages':engine.messages}
         except PlatformError as error:
@@ -278,7 +290,7 @@ class Platform:
             elif resource=='jobs' and action=='retry':
                 row=db.execute('SELECT * FROM ext_jobs WHERE id=?',(identity,)).fetchone()
                 if not row or row['state'] not in ['failed','cancelled']:fail('Only failed or cancelled jobs may be retried',409)
-                actor(db,row['actor']);db.execute("UPDATE ext_jobs SET state='pending',attempts=0,error=NULL,available=? WHERE id=?",(stamp(),identity));result={'id':identity}
+                actor(db,row['actor']);db.execute("UPDATE ext_jobs SET state='pending',attempts=0,error=NULL,available=? WHERE id=?",(stamp(),identity));job_receipt(db,row,'queued');result={'id':identity}
             else:fail('Extension endpoint not found',404)
             db.execute('COMMIT');return result
         except BaseException:db.execute('ROLLBACK');raise

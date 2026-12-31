@@ -59,6 +59,7 @@
             व["approvals"]=दृश्यपंक्तियाँ(ड,"SELECT CAST(a.record_id AS TEXT),a.status,a.reviewer,a.reason FROM approvals a JOIN records r ON r.id=a.record_id WHERE "+सीमा+" ORDER BY r.id DESC LIMIT 2000",नया सूची<पाठ>{"record_id","status","reviewer","reason"},नाम,पहचानफिल्टर);
             व["approval_steps"]=दृश्यपंक्तियाँ(ड,"SELECT CAST(a.record_id AS TEXT),CAST(a.position AS TEXT),a.name,a.team,a.status,a.reviewer,a.reason,a.decided FROM record_approval_steps a JOIN records r ON r.id=a.record_id WHERE "+सीमा+" ORDER BY r.id DESC,a.position LIMIT 10000",नया सूची<पाठ>{"record_id","position","name","team","status","reviewer","reason","decided"},नाम,पहचानफिल्टर);
             व["workflow_paths"]=दृश्यपंक्तियाँ(ड,"SELECT CAST(a.record_id AS TEXT),a.name,a.work_team,CAST(a.version AS TEXT) FROM record_flow_paths a JOIN records r ON r.id=a.record_id WHERE "+सीमा+" ORDER BY r.id DESC LIMIT 2000",नया सूची<पाठ>{"record_id","name","work_team","version"},नाम,पहचानफिल्टर);
+            व["script_steps"]=दृश्यपंक्तियाँ(ड,"SELECT CAST(a.record_id AS TEXT),CAST(a.position AS TEXT),a.name,CAST(a.after_step AS TEXT),a.mode,a.state FROM record_flow_scripts a JOIN records r ON r.id=a.record_id WHERE "+सीमा+" ORDER BY r.id DESC,a.position LIMIT 16000",नया सूची<पाठ>{"record_id","position","name","after_step","mode","state"},नाम,पहचानफिल्टर);
             व["comments"]=दृश्यपंक्तियाँ(ड,"SELECT CAST(c.record_id AS TEXT),c.author,c.text,c.created FROM comments c JOIN records r ON r.id=c.record_id WHERE "+सीमा+" ORDER BY c.id DESC LIMIT 4000",नया सूची<पाठ>{"record_id","author","text","created"},नाम,पहचानफिल्टर);
             व["audit"]=दृश्यपंक्तियाँ(ड,"SELECT CAST(a.record_id AS TEXT),a.actor,a.action,a.created FROM audit a JOIN records r ON r.id=a.record_id WHERE "+सीमा+" ORDER BY a.id DESC LIMIT 4000",नया सूची<पाठ>{"record_id","actor","action","created"},नाम,पहचानफिल्टर);
             लौटाओ वेब.जेसन(२००,व);
@@ -76,11 +77,13 @@
             संसाधन (ल: लेनदेन = ड.लेनदेन()) {
                 यदि (सक्रिय) { विस्तारयोजनाजाँचो(ड,योजना); विस्तारलागू(ड,योजना); }
                 स्थिर उत्तर: वेबउत्तर = यह.बदलो(अ,स,नाम);
+                मान पहचान: पाठ = लक्ष्य["id"];
+                यदि (लक्ष्य["table"]=="assets") { पहचान=क्षेत्र(वस्तुलो(अ),"id",६४); }
+                यदि (लक्ष्य["table"]=="records" && पहचान=="") { स्थिर व: मानचित्र<पाठ,सर्ववस्तु> = परिवर्तित<मानचित्र<पाठ,सर्ववस्तु>>(जेसन.पढ़ो(पाठ्य.यूटीएफ८पाठ(उत्तर.सामग्री))); पहचान=परिवर्तित<पाठ>(व["id"]); }
+                यदि (!सक्रिय && लक्ष्य["table"]=="records" && (लक्ष्य["operation"]=="create" || लक्ष्य["operation"]=="approve")) { प्रवाहस्क्रिप्टउपलब्धताजाँचो(ड,पहचान); }
                 यदि (सक्रिय) {
-                    मान पहचान: पाठ = लक्ष्य["id"];
-                    यदि (लक्ष्य["table"]=="assets") { पहचान=क्षेत्र(वस्तुलो(अ),"id",६४); }
-                    यदि (लक्ष्य["table"]=="records" && पहचान=="") { स्थिर व: मानचित्र<पाठ,सर्ववस्तु> = परिवर्तित<मानचित्र<पाठ,सर्ववस्तु>>(जेसन.पढ़ो(पाठ्य.यूटीएफ८पाठ(उत्तर.सामग्री))); पहचान=परिवर्तित<पाठ>(व["id"]); }
                     स्थिर संदेश: मानचित्र<पाठ,सर्ववस्तु> = नया मानचित्र<पाठ,सर्ववस्तु>(); संदेश["plan"]=योजना; संदेश["current"]=विस्तारवर्तमान(ड,लक्ष्य["table"],पहचान);
+                    यदि (लक्ष्य["table"]=="records") { संदेश["workflow"]=प्रवाहस्क्रिप्टसंदर्भ(ड,पहचान); }
                     स्थिर बाद: मानचित्र<पाठ,सर्ववस्तु> = वार्ता.मँगाओ("hook_after",नाम,संदेश); विस्तारलागू(ड,बाद);
                     यदि (लक्ष्य["table"]=="records" || लक्ष्य["table"]=="assets") { संसाधन (क: कथन = ड.तैयार("UPDATE "+लक्ष्य["table"]+" SET _ext_revision=_ext_revision+1 WHERE id=?")) { क.पाठरखो(१,पहचान); क.चलाओ(); } }
                     एसक्यूएल(ड,"UPDATE ext_meta SET value=value+1 WHERE key='data_revision'");

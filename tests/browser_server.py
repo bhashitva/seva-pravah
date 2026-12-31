@@ -48,6 +48,8 @@ def seed():
         ('locale-admin','admin','',True,['records.write','approvals.manage','assets.manage','users.manage']),
         ('studio-admin','admin','',True,['records.write','approvals.manage','assets.manage','users.manage']),
         ('studio-user','viewer','',True,['records.write']),
+        ('script-flow-admin','admin','',True,['records.write','approvals.manage','assets.manage','users.manage']),
+        ('script-flow-user','viewer','',True,['records.write']),
         ('a11y-admin','admin','',True,['records.write','approvals.manage','assets.manage','users.manage'])]:
         body=dict(username=name,display_name=name,role=role,team=team,active=active,permissions=permissions,password=PASSWORD)
         assert admin.call('/api/users','POST',body)[0]==201

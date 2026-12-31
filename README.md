@@ -18,6 +18,9 @@ This is a working initial product, not a complete replica of ServiceNow.
 - Administrator Vedic development center: client/server rules, transactional hooks,
   durable async jobs, typed table extensions/CRUD, and live stepping in isolated debuggers.
   See [the extension developer guide](docs/extensions.md) for examples and access rules.
+- Vedic script steps in each flow path, placed at creation or between/after approvals,
+  with synchronous rollback, durable async jobs and version-pinned ticket progress.
+  See [workflow script steps](docs/workflow-scripts.md).
 - PBKDF2 password hashing, session rotation, CSRF and Origin validation, secure production cookies.
 - Devanagari account administration: create/edit users, role presets, permission grants,
   activation/deactivation, password resets and account audit history.
@@ -217,7 +220,7 @@ The nine workflow scenarios run in all five projects. Three additional mobile
 checks cover portrait login, horizontal navigation, page overflow, responsive
 filters, inline assignment, ticket dialogs and landscape resizing: 51 workflow/layout checks.
 Five accessibility scenarios, the flow-designer lifecycle, two branch/approval
-scenarios, and five language scenarios run in each project as well: 131 checks
+scenarios, and five language scenarios run in each project as well: 141 checks
 in total.
 Mobile devices are emulated; these runs do not replace physical-device QA.
 CI runs one project per matrix job with `fail-fast: false`, so every result is
@@ -272,7 +275,7 @@ coverage, template placeholders, unexpected markup, and a current generated
 bundle, then tests safe interpolation and preservation of user content.
 `npm run test:languages -- --project=chromium` runs the language browser scenarios.
 CI requires these checks and the language scenarios on all five existing browser
-projects before deployment. The full browser matrix now contains 131 scenarios,
+projects before deployment. The full browser matrix now contains 141 scenarios,
 including returning-session persistence, unavailable storage, keyboard selection,
 translated dialog accessibility, original ticket content, role restrictions, and
 team assignment after switching languages. All ten languages are also checked

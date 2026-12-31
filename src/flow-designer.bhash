@@ -8,6 +8,7 @@
     एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS flow_audit(id INTEGER PRIMARY KEY,flow_id INTEGER NOT NULL REFERENCES flows(id),actor TEXT NOT NULL,action TEXT NOT NULL,created TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')))");
     एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS record_flows(record_id INTEGER PRIMARY KEY REFERENCES records(id),flow_id INTEGER NOT NULL,version INTEGER NOT NULL,FOREIGN KEY(flow_id,version) REFERENCES flow_versions(flow_id,version))");
     शाखायोजना(ड);
+    प्रवाहस्क्रिप्टयोजना(ड);
 }
 फलन प्रवाहमिलाओ(ड: डेटाबेस, प्रकार: पाठ, प्राथमिकता: पाठ) -> मानचित्र<पाठ,पाठ> {
     स्थिर फल: मानचित्र<पाठ,पाठ> = नया मानचित्र<पाठ,पाठ>();
@@ -27,6 +28,7 @@
             फल["versions"]=पंक्तियाँ(ड,"SELECT CAST(flow_id AS TEXT),CAST(version AS TEXT),name,kind,priority,team,approval FROM flow_versions ORDER BY flow_id,version DESC LIMIT 5000",नया सूची<पाठ>{"flow_id","version","name","kind","priority","team","approval"});
             फल["paths"]=पंक्तियाँ(ड,"SELECT CAST(flow_id AS TEXT),CAST(version AS TEXT),CAST(position AS TEXT),name,condition_field,condition_value,team FROM flow_paths ORDER BY flow_id,version,position",नया सूची<पाठ>{"flow_id","version","position","name","field","value","team"});
             फल["steps"]=पंक्तियाँ(ड,"SELECT CAST(flow_id AS TEXT),CAST(version AS TEXT),CAST(path_position AS TEXT),CAST(position AS TEXT),name,COALESCE(team,'') FROM flow_path_steps ORDER BY flow_id,version,path_position,position",नया सूची<पाठ>{"flow_id","version","path_position","position","name","team"});
+            फल["scripts"]=पंक्तियाँ(ड,"SELECT CAST(flow_id AS TEXT),CAST(version AS TEXT),CAST(path_position AS TEXT),CAST(position AS TEXT),name,CAST(after_step AS TEXT),mode,source FROM flow_path_scripts ORDER BY flow_id,version,path_position,position",नया सूची<पाठ>{"flow_id","version","path_position","position","name","after_step","mode","source"});
             फल["audit"]=पंक्तियाँ(ड,"SELECT CAST(flow_id AS TEXT),actor,action,created FROM flow_audit ORDER BY id DESC LIMIT 100",नया सूची<पाठ>{"flow_id","actor","action","created"}); लौटाओ वेब.जेसन(२००,फल);
         }
         स्थिर मूल: मानचित्र<पाठ,सर्ववस्तु> = वस्तुलो(अ); मान पहचान: पाठ = "";
@@ -52,6 +54,7 @@
                 }
                 शाखाएँसहेजो(ड,पहचान,मूल,प्रकार,टीम,स्वीकृति);
             } अन्यथा यदि (पाठ्य.अंत(अ.पथ,"/publish")) {
+                प्रवाहस्क्रिप्टप्रकाशनजाँचो(ड,पहचान,कर्ता);
                 संसाधन (क: कथन = ड.तैयार("SELECT 1 FROM flows draft JOIN flows live ON live.id<>draft.id AND live.active=1 JOIN flow_versions v ON v.flow_id=live.id AND v.version=live.published_version WHERE draft.id=? AND draft.kind=v.kind AND draft.priority=v.priority")) { क.पाठरखो(१,पहचान); यदि (क.अगला()) { फेंको नया वेबत्रुटि(४०९,"इस प्रकार और प्राथमिकता का प्रवाह पहले से सक्रिय है। पहले उसे रोकें।"); } }
                 संसाधन (क: कथन = ड.तैयार("INSERT INTO flow_versions(flow_id,version,name,kind,priority,team,approval) SELECT id,published_version+1,name,kind,priority,team,approval FROM flows WHERE id=?")) { क.पाठरखो(१,पहचान); क.चलाओ(); }
                 शाखाप्रकाशित(ड,पहचान);

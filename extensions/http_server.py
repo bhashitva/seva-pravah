@@ -12,6 +12,7 @@ import uuid
 from .data import PlatformError,actor,bump,connect,encoded,fail,stamp
 from .engine import RuleEngine
 from .service import Platform,record
+from .workflows import job_rule,job_receipt
 
 def failure(db,who,body):
     runs=body.get('runs',[])
@@ -39,15 +40,18 @@ def worker(platform):
             lease=(datetime.now(timezone.utc)+timedelta(seconds=30)).isoformat(timespec='milliseconds').replace('+00:00','Z')
             db.execute("UPDATE ext_jobs SET state='running',attempts=attempts+1,lease=? WHERE id=?",(lease,job['id']));db.execute('COMMIT')
             db.execute('BEGIN IMMEDIATE');actor(db,job['actor'])
-            rule_row=db.execute('SELECT v.definition,r.enabled FROM ext_versions v JOIN ext_rules r ON r.id=v.rule_id WHERE v.rule_id=? AND v.version=?',(job['rule_id'],job['version'])).fetchone()
-            if not rule_row or not rule_row['enabled']:
-                db.execute("UPDATE ext_jobs SET state='cancelled',error='Rule paused' WHERE id=?",(job['id'],));db.execute('COMMIT');continue
-            rule=json.loads(rule_row['definition']);rule['version']=job['version'];payload=json.loads(job['payload'])
+            payload=json.loads(job['payload'])
+            if job['rule_id'].startswith('flow:'):rule=job_rule(db,job,payload)
+            else:
+                rule_row=db.execute('SELECT v.definition,r.enabled FROM ext_versions v JOIN ext_rules r ON r.id=v.rule_id WHERE v.rule_id=? AND v.version=?',(job['rule_id'],job['version'])).fetchone()
+                if not rule_row or not rule_row['enabled']:
+                    db.execute("UPDATE ext_jobs SET state='cancelled',error='Rule paused' WHERE id=?",(job['id'],));db.execute('COMMIT');continue
+                rule=json.loads(rule_row['definition']);rule['version']=job['version']
             if payload['current'].get('id') and payload['operation']!='delete':record(db,job['actor'],payload['table'],payload['current']['id'])
             engine=RuleEngine(db,job['actor']);engine.async_depth=payload.get('async_depth',1);original=payload['current'];result=engine.evaluate(rule,original,payload['previous'])
             if result!=original:fail('Async after-rule current is read-only; use CRUD capabilities')
             engine.persist_runs(payload['table'],original)
-            db.execute("UPDATE ext_jobs SET state='succeeded',lease=NULL,error=NULL WHERE id=?",(job['id'],));bump(db);db.execute('COMMIT')
+            db.execute("UPDATE ext_jobs SET state='succeeded',lease=NULL,error=NULL WHERE id=?",(job['id'],));job_receipt(db,job,'succeeded');bump(db);db.execute('COMMIT')
         except Exception as error:
             if db is not None:
                 if db.in_transaction:db.execute('ROLLBACK')
@@ -55,7 +59,8 @@ def worker(platform):
                     try:
                         retry=isinstance(error,sqlite3.OperationalError) and job['attempts']<2
                         available=(datetime.now(timezone.utc)+timedelta(seconds=2**(job['attempts']+1))).isoformat(timespec='milliseconds').replace('+00:00','Z')
-                        db.execute('UPDATE ext_jobs SET state=?,available=?,lease=NULL,error=? WHERE id=?',('pending' if retry else 'failed',available,str(error)[:2048],job['id']))
+                        db.execute('BEGIN IMMEDIATE')
+                        db.execute('UPDATE ext_jobs SET state=?,available=?,lease=NULL,error=? WHERE id=?',('pending' if retry else 'failed',available,str(error)[:2048],job['id']));job_receipt(db,job,'queued' if retry else 'failed');db.execute('COMMIT')
                         failure(db,job['actor'],{'table':json.loads(job['payload']).get('table',''),'message':str(error),'runs':engine.runs if engine else []})
                     except Exception:pass
         finally:
@@ -87,6 +92,7 @@ def serve(path,port,token):
                     try:result=platform.before(db,who,body) if action=='hook_before' else platform.after(db,who,body)
                     finally:db.execute('ROLLBACK')
                 elif action=='failed':failure(db,who,body);result={'recorded':True}
+                elif action=='flow_validate':result=platform.validate_workflow(db,who,body)
                 elif action=='api':result=platform.api(db,who,request['method'],request['path'],body)
                 else:fail('Unknown RPC action',404)
                 self.reply(200,result)
