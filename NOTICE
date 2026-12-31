@@ -10,3 +10,6 @@ distilled 600M model, with application terminology edited in the text catalogs.
 Model: https://huggingface.co/facebook/nllb-200-distilled-600M
 The model has a CC-BY-NC-4.0 license. Model weights and inference libraries are
 not distributed with this application or used by the deployed application.
+Vedic interpreter: Copyright (c) 2022 Pt. Prashant tripathi, MIT license.
+Vendored source and license: vendor/vedic-core/LICENSE.
+Pinned upstream and platform changes: vendor/vedic-core/UPSTREAM.md.

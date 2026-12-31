@@ -9,3 +9,5 @@ test-results/
 node_modules/
 playwright-report/
 .hostinger/*.local.json
+runtime/target/
+public/vedic-runtime.wasm

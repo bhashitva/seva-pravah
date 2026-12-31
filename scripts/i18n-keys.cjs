@@ -2,7 +2,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {babelParse,traverse}=require('../node_modules/playwright/lib/transform/babelBundle.js');
 const core=require('../public/i18n-core.js');
-const sources=['app','users','flows','flow-paths','i18n'];
+const sources=['app','users','flows','flow-paths','i18n','extensions','developer-studio'];
 function extract(){
   const keys=new Set(core.keys(fs.readFileSync('public/index.html','utf8'),true));
   for(const name of sources){const file=`public/${name}.js`,text=fs.readFileSync(file,'utf8'),ast=babelParse(text,file);

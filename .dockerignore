@@ -7,3 +7,5 @@ test-results
 tests
 node_modules
 playwright-report
+runtime/target
+**/__pycache__

@@ -15,6 +15,9 @@ This is a working initial product, not a complete replica of ServiceNow.
 - Service catalog, built-in knowledge articles and documented routing rules.
 - Administrator flow designer with conditional branches, sequential team approvals,
   visual previews, draft/publish/pause and immutable published versions.
+- Administrator Vedic development center: client/server rules, transactional hooks,
+  durable async jobs, typed table extensions/CRUD, and live stepping in isolated debuggers.
+  See [the extension developer guide](docs/extensions.md) for examples and access rules.
 - PBKDF2 password hashing, session rotation, CSRF and Origin validation, secure production cookies.
 - Devanagari account administration: create/edit users, role presets, permission grants,
   activation/deactivation, password resets and account audit history.
@@ -160,14 +163,16 @@ Existing permission selections are preserved, including read-only regular accoun
 Selecting the regular-user role now defaults to ticket creation/comment permission.
 CMDB assets and team names remain shared reference data; ticket contents are scoped.
 
-## Build and run locally (PowerShell, JDK 17+)
+## Build and run locally (PowerShell, JDK 17+, Rust and Python 3.11+)
 
 ```powershell
 ./scripts/build.ps1
 $env:BHASH_INITIAL_PASSWORD = Read-Host 'Choose an admin password (12+ characters)' -MaskInput
-java -jar build/seva.jar --db=data/seva.db --init-user=manoj --role=admin
+java -jar build/seva.jar --db=data/seva.db --init-user=developer --role=admin
 Remove-Item Env:BHASH_INITIAL_PASSWORD
-java -jar build/seva.jar --local=true --port=8087
+python -m pip install -r extensions/requirements.txt
+$env:SEVA_TEST_JAR = 'build/seva.jar'
+python scripts/start_platform.py --local=true --port=8087
 ```
 
 Open http://127.0.0.1:8087 (use the exact address). No default account/password
@@ -175,7 +180,8 @@ exists. Repeat account provisioning with a new username and `--role=reader` to a
 an agent. Passwords must stay out of command arguments and source control.
 
 For Linux, run `bash scripts/build.sh`, then provision via an environment variable
-and start the generated JAR. The compiler download is checked against the vendor's
+install `extensions/requirements.txt` and start `scripts/start_platform.py` with
+`SEVA_TEST_JAR=build/seva.jar` (see the extension guide). The compiler download is checked against the vendor's
 SHA-256 file. Compiled output includes the Bhash and SQLite runtimes.
 
 ## Validation
@@ -211,7 +217,7 @@ The nine workflow scenarios run in all five projects. Three additional mobile
 checks cover portrait login, horizontal navigation, page overflow, responsive
 filters, inline assignment, ticket dialogs and landscape resizing: 51 workflow/layout checks.
 Five accessibility scenarios, the flow-designer lifecycle, two branch/approval
-scenarios, and five language scenarios run in each project as well: 116 checks
+scenarios, and five language scenarios run in each project as well: 131 checks
 in total.
 Mobile devices are emulated; these runs do not replace physical-device QA.
 CI runs one project per matrix job with `fail-fast: false`, so every result is
@@ -266,7 +272,7 @@ coverage, template placeholders, unexpected markup, and a current generated
 bundle, then tests safe interpolation and preservation of user content.
 `npm run test:languages -- --project=chromium` runs the language browser scenarios.
 CI requires these checks and the language scenarios on all five existing browser
-projects before deployment. The full browser matrix now contains 116 scenarios,
+projects before deployment. The full browser matrix now contains 131 scenarios,
 including returning-session persistence, unavailable storage, keyboard selection,
 translated dialog accessibility, original ticket content, role restrictions, and
 team assignment after switching languages. All ten languages are also checked
@@ -295,18 +301,15 @@ changes, and verify filtering of all ticket-related collections after restart.
 
 ## Deployment
 
-Target: `itsm.bhashitva.org`, VPS `2.24.100.88` (Hostinger ID `1672358`).
-The application is deployed at https://itsm.bhashitva.org. The initial username
-is `manoj`; its generated password is in the ignored local `data/admin-access.txt`.
-Do not include that file in deployment archives or share it publicly.
-Deployment metadata and the pre-change gateway backup path are recorded in
-`.hostinger/deployment.json`.
+The application is deployed at https://itsm.bhashitva.org.
+Keep infrastructure identifiers, administrator credentials and backup locations
+in private deployment records. Exclude credential files from deployment archives
+and source control.
 Inspect the existing gateway and container configuration before deploying.
-`Dockerfile` builds Bhash from source. The root `compose.yaml` joins the existing
-`bhash-playground_public` Docker network. The gateway is Caddy, despite the
-Hostinger OS template description mentioning Traefik. Add the site block in
-`deploy/Caddyfile.example` to `/opt/bhash/deploy/playground/Caddyfile`, validate it,
-and reload Caddy. Do not start a second gateway on 80/443.
+`Dockerfile` builds Bhash and the Vedic runtime from source. The root `compose.yaml`
+joins the configured external Docker network. Add the site block in
+`deploy/Caddyfile.example` to the existing gateway's Caddy configuration, validate
+it, and reload Caddy. Do not start a second gateway on 80/443.
 `deploy/seva-flow.service` is an alternative template for a non-Docker deployment.
 Keep the application port private and terminate TLS at the existing gateway.
 
@@ -330,7 +333,7 @@ It does not include generative AI, real monitoring/discovery, SSO/MFA, integrati
 attachments, outbound email, password recovery or enterprise tenant isolation.
 Knowledge articles are bundled reference content. CMDB relationships are entered
 manually. Lists return up to 2,000 cases/assets and 4,000 comments/audit items;
-pagination and archival are future work. The synchronous HTTP server suits a small
+pagination and archival are future work. Serialized business handlers with bounded asynchronous socket admission suit a small
 team and needs proxy timeouts/rate limits for public deployment.
 
 See `NOTICE` and `licenses/BHASH-APACHE-2.0.txt` for upstream attribution.

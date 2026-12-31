@@ -10,3 +10,4 @@ expected=$(awk '{print $1}' .tooling/compiler/bhash.sha256)
 actual=$(sha256sum .tooling/compiler/bhash.jar | awk '{print $1}')
 test "$expected" = "$actual"
 java -jar .tooling/compiler/bhash.jar compile . -o build/seva.jar
+bash scripts/build-runtime.sh
