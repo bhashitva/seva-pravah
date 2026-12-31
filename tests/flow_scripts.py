@@ -18,7 +18,7 @@ class FlowScriptSteps(unittest.TestCase):
     ok=ExtensionPlatform.ok
     data=ExtensionPlatform.data
 
-    def test_concurrent_worker_writes_do_not_break_ticket_transactions(self):
+    def test_worker_writes_do_not_break_ticket_transactions(self):
         admin=self.login();stop=threading.Event();writes=[];errors=[]
         def worker_writes():
             db=sqlite3.connect(self.db,timeout=10,isolation_level=None)
