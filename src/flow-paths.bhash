@@ -32,6 +32,12 @@
     }
 }
 फलन शाखाएँसहेजो(ड: डेटाबेस, पहचान: पाठ, मूल: मानचित्र<पाठ,सर्ववस्तु>, प्रकार: पाठ, टीम: पाठ, स्वीकृति: पाठ) -> शून्य {
+    संसाधन (क: कथन = ड.तैयार("SELECT 1 FROM flow_path_scripts WHERE flow_id=? AND version=0 LIMIT 1")) {
+        क.पाठरखो(१,पहचान); यदि (क.अगला()) {
+            यदि (!मूल.है("scripts") || !मूल.है("branches")) { फेंको नया वेबत्रुटि(४२२,"इस प्रवाह के सभी वैदिक चरण साथ भेजें।"); }
+            प्रत्येक (प्रवाहसूची(मूल,"branches",८) में व: सर्ववस्तु) { यदि (!प्रवाहवस्तु(व).है("scripts")) { फेंको नया वेबत्रुटि(४२२,"इस प्रवाह के सभी वैदिक चरण साथ भेजें।"); } }
+        }
+    }
     मान चरण: सूची<सर्ववस्तु> = नया सूची<सर्ववस्तु>(); मान शाखाएँ: सूची<सर्ववस्तु> = नया सूची<सर्ववस्तु>();
     यदि (मूल.है("steps") || मूल.है("branches")) {
         चरण=प्रवाहसूची(मूल,"steps",५); शाखाएँ=प्रवाहसूची(मूल,"branches",८);
@@ -40,19 +46,24 @@
         संसाधन (क: कथन = ड.तैयार("SELECT 1 FROM flow_paths WHERE flow_id=? AND version=0 AND position>0 UNION ALL SELECT 1 FROM flow_path_steps WHERE flow_id=? AND version=0 AND (position>1 OR team IS NOT NULL OR name<>'स्वीकृति')")) { क.पाठरखो(१,पहचान); क.पाठरखो(२,पहचान); यदि (क.अगला()) { फेंको नया वेबत्रुटि(४२२,"इस प्रवाह के सभी चरण और शाखाएँ साथ भेजें।"); } }
         यदि (स्वीकृति=="yes") { स्थिर म: मानचित्र<पाठ,सर्ववस्तु> = नया मानचित्र<पाठ,सर्ववस्तु>(); म["name"]="स्वीकृति"; म["team"]=""; चरण.जोड़ो(म); }
     }
+    संसाधन (क: कथन = ड.तैयार("DELETE FROM flow_path_scripts WHERE flow_id=? AND version=0")) { क.पाठरखो(१,पहचान); क.चलाओ(); }
     संसाधन (क: कथन = ड.तैयार("DELETE FROM flow_path_steps WHERE flow_id=? AND version=0")) { क.पाठरखो(१,पहचान); क.चलाओ(); }
     संसाधन (क: कथन = ड.तैयार("DELETE FROM flow_paths WHERE flow_id=? AND version=0")) { क.पाठरखो(१,पहचान); क.चलाओ(); }
     स्थिर अनिवार्य: तार्किक = प्रकार=="change" || प्रकार=="procurement";
     पथसहेजो(ड,पहचान,"0","अन्यथा","always","",टीम,चरण,अनिवार्य); मान क्रम: पूर्णांक=०;
+    प्रवाहस्क्रिप्टसहेजो(ड,पहचान,"0",मूल,चरण.आकार());
     प्रत्येक (शाखाएँ में व: सर्ववस्तु) {
         स्थिर म: मानचित्र<पाठ,सर्ववस्तु> = प्रवाहवस्तु(व); स्थिर नाम: पाठ = क्षेत्र(म,"name",८०); स्थिर शर्त: पाठ = क्षेत्र(म,"field",२०); स्थिर मूल्य: पाठ = क्षेत्र(म,"value",८०);
         यदि (नाम=="" || मूल्य=="" || !मान्यविकल्प(शर्त,नया सूची<पाठ>{"priority","department"}) || (शर्त=="priority" && !मान्यविकल्प(मूल्य,नया सूची<पाठ>{"1","2","3","4"}))) { फेंको नया वेबत्रुटि(४२२,"शाखा का नाम और बराबरी की शर्त जाँचें।"); }
         क्रम=क्रम+१; पथसहेजो(ड,पहचान,वेब.अंक(क्रम),नाम,शर्त,मूल्य,क्षेत्र(म,"team",१२०),प्रवाहसूची(म,"steps",५),अनिवार्य);
+        प्रवाहस्क्रिप्टसहेजो(ड,पहचान,वेब.अंक(क्रम),म,प्रवाहसूची(म,"steps",५).आकार());
     }
+    संसाधन (क: कथन = ड.तैयार("SELECT count(*) FROM flow_path_scripts WHERE flow_id=? AND version=0")) { क.पाठरखो(१,पहचान); क.अगला(); यदि (क.पूर्णांकलो(०)>१६) { फेंको नया वेबत्रुटि(४२२,"एक प्रवाह में अधिकतम १६ वैदिक चरण रखें।"); } }
 }
 फलन शाखाप्रकाशित(ड: डेटाबेस, पहचान: पाठ) -> शून्य {
     संसाधन (क: कथन = ड.तैयार("INSERT INTO flow_paths SELECT p.flow_id,f.published_version+1,p.position,p.name,p.condition_field,p.condition_value,p.team FROM flow_paths p JOIN flows f ON f.id=p.flow_id WHERE p.flow_id=? AND p.version=0")) { क.पाठरखो(१,पहचान); क.चलाओ(); }
     संसाधन (क: कथन = ड.तैयार("INSERT INTO flow_path_steps SELECT s.flow_id,f.published_version+1,s.path_position,s.position,s.name,s.team FROM flow_path_steps s JOIN flows f ON f.id=s.flow_id WHERE s.flow_id=? AND s.version=0")) { क.पाठरखो(१,पहचान); क.चलाओ(); }
+    संसाधन (क: कथन = ड.तैयार("INSERT INTO flow_path_scripts SELECT s.flow_id,f.published_version+1,s.path_position,s.position,s.name,s.after_step,s.mode,s.source FROM flow_path_scripts s JOIN flows f ON f.id=s.flow_id WHERE s.flow_id=? AND s.version=0")) { क.पाठरखो(१,पहचान); क.चलाओ(); }
 }
 फलन शाखाचुनो(ड: डेटाबेस, प्रवाह: मानचित्र<पाठ,पाठ>, प्राथमिकता: पाठ, विभाग: पाठ) -> शून्य {
     संसाधन (क: कथन = ड.तैयार("SELECT CAST(position AS TEXT),name,team FROM flow_paths WHERE flow_id=? AND version=? AND (condition_field='always' OR (condition_field='priority' AND condition_value=?) OR (condition_field='department' AND condition_value=?)) ORDER BY CASE WHEN position=0 THEN 1 ELSE 0 END,position LIMIT 1")) {

@@ -98,7 +98,9 @@ class RuleEngine:
     def start(self,rule,current,previous=None,debug=False,breakpoints=None):
         self.check();self.abort_message=None
         runtime=VedicRuntime(self.host)
-        try:result=runtime.invoke('start',{'source':rule['source'],'current':current,'previous':previous,'context':self.context(rule['table'],rule['operation'],rule['timing']),'debug':debug,'breakpoints':breakpoints or []})
+        context=self.context(rule['table'],rule['operation'],rule['timing'])
+        if rule.get('workflow'):context['workflow']=rule['workflow']
+        try:result=runtime.invoke('start',{'source':rule['source'],'current':current,'previous':previous,'context':context,'debug':debug,'breakpoints':breakpoints or []})
         except BaseException:runtime.close();raise
         return Execution(rule,runtime,deepcopy(current),deepcopy(previous)),result
 
@@ -132,13 +134,20 @@ class RuleEngine:
         if len(matches)>16:fail('At most 16 asynchronous rules may match an operation')
         if matches and self.async_depth>=3:fail('Asynchronous rule chain limit exceeded')
         for rule in matches:
-            queued=self.metadata.execute("SELECT count(*) FROM ext_jobs WHERE state IN ('pending','running')").fetchone()[0]
-            if self.db is not self.metadata:queued+=self.db.execute("SELECT count(*) FROM ext_jobs WHERE state IN ('pending','running')").fetchone()[0]
-            if queued>=1000:fail('Background queue capacity reached')
-            payload=encoded({'table':table,'operation':operation,'current':current,'previous':previous,'async_depth':self.async_depth+1})
-            if len(payload.encode())>131072:fail('Async context limit exceeded')
-            now=stamp()
-            self.access.execute('INSERT INTO ext_jobs(id,rule_id,version,actor,payload,available,created) VALUES (?,?,?,?,?,?,?)',[str(uuid.uuid4()),rule['id'],rule['version'],self.who,payload,now,now],1)
+            self.enqueue_rule(rule,table,operation,current,previous)
+
+    def enqueue_rule(self,rule,table,operation,current,previous):
+        if self.async_depth>=3:fail('Asynchronous rule chain limit exceeded')
+        queued=self.metadata.execute("SELECT count(*) FROM ext_jobs WHERE state IN ('pending','running')").fetchone()[0]
+        if self.db is not self.metadata:queued+=self.db.execute("SELECT count(*) FROM ext_jobs WHERE state IN ('pending','running')").fetchone()[0]
+        if queued>=1000:fail('Background queue capacity reached')
+        payload={'table':table,'operation':operation,'current':current,'previous':previous,'async_depth':self.async_depth+1}
+        if rule.get('workflow'):payload['workflow']=rule['workflow']
+        payload=encoded(payload)
+        if len(payload.encode())>131072:fail('Async context limit exceeded')
+        now=stamp();identity=str(uuid.uuid4())
+        self.access.execute('INSERT INTO ext_jobs(id,rule_id,version,actor,payload,available,created) VALUES (?,?,?,?,?,?,?)',[identity,rule['id'],rule['version'],self.who,payload,now,now],1)
+        return identity
 
     def data(self,op,table,*args):
         self.check();info=table_info(self.db,table)

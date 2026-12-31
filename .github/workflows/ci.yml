@@ -31,6 +31,7 @@ jobs:
           node --check public/users.js
           node --check public/flows.js
           node --check public/flow-paths.js
+          node --check public/flow-scripts.js
           node --check public/i18n.js
           node --check public/i18n-core.js
           node --check public/locales.js
@@ -64,7 +65,7 @@ jobs:
       - name: Real Vedic runtime, data permissions, transactions, async jobs and debugger tests
         run: |
           python3 -m unittest discover -s tests -p 'test_extension_*.py' -v
-          python3 -m unittest -v extension_platform.ExtensionPlatform
+          python3 -m unittest -v extension_platform.ExtensionPlatform flow_scripts.FlowScriptSteps
         env:
           SEVA_TEST_JAR: build/seva.jar
           PYTHONPATH: .:tests

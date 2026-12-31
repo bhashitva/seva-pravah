@@ -9,8 +9,8 @@ import uuid
 IDENTIFIER=re.compile(r'^[a-z][a-z0-9_]{0,47}$')
 CUSTOM=re.compile(r'^u_[a-z][a-z0-9_]{0,45}$')
 TYPES={'text':'TEXT','integer':'INTEGER','decimal':'REAL','boolean':'INTEGER','datetime':'TEXT'}
-CORE={'records','assets','comments','approvals','audit','record_teams','record_flows','record_flow_paths','record_approval_steps','relations','teams'}
-CHILD={'comments','approvals','audit','record_teams','record_flows','record_flow_paths','record_approval_steps'}
+CORE={'records','assets','comments','approvals','audit','record_teams','record_flows','record_flow_paths','record_approval_steps','record_flow_scripts','relations','teams'}
+CHILD={'comments','approvals','audit','record_teams','record_flows','record_flow_paths','record_approval_steps','record_flow_scripts'}
 SYSTEM={'id','created_by','team','created_at','updated_at','row_version','_ext_revision'}
 ROLES={'viewer','agent','approver','asset_manager','admin'}
 

@@ -1,0 +1,40 @@
+आयात मानक.डेटाबेस; आयात मानक.कथन; आयात मानक.वेब; आयात मानक.वेबत्रुटि; आयात मानक.पाठ्य;
+
+फलन प्रवाहस्क्रिप्टयोजना(ड: डेटाबेस) -> शून्य {
+    एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS flow_path_scripts(flow_id INTEGER NOT NULL,version INTEGER NOT NULL,path_position INTEGER NOT NULL,position INTEGER NOT NULL,name TEXT NOT NULL,after_step INTEGER NOT NULL,mode TEXT NOT NULL CHECK(mode IN ('sync','async')),source TEXT NOT NULL,PRIMARY KEY(flow_id,version,path_position,position),FOREIGN KEY(flow_id,version,path_position) REFERENCES flow_paths(flow_id,version,position))");
+    एसक्यूएल(ड,"CREATE TABLE IF NOT EXISTS record_flow_scripts(record_id INTEGER NOT NULL REFERENCES records(id),position INTEGER NOT NULL,name TEXT NOT NULL,after_step INTEGER NOT NULL,mode TEXT NOT NULL,state TEXT NOT NULL CHECK(state IN ('waiting','queued','succeeded','failed','skipped')),job_id TEXT,PRIMARY KEY(record_id,position))");
+}
+फलन प्रवाहस्क्रिप्टसहेजो(ड: डेटाबेस, पहचान: पाठ, पथ: पाठ, मूल: मानचित्र<पाठ,सर्ववस्तु>, स्वीकृतियाँ: पूर्णांक) -> शून्य {
+    यदि (!मूल.है("scripts")) { लौटाओ; }
+    स्थिर चरण: सूची<सर्ववस्तु> = प्रवाहसूची(मूल,"scripts",८); मान क्रम: पूर्णांक=०;
+    प्रत्येक (चरण में व: सर्ववस्तु) {
+        स्थिर म: मानचित्र<पाठ,सर्ववस्तु> = प्रवाहवस्तु(व);
+        स्थिर नाम: पाठ = क्षेत्र(म,"name",८०); स्थिर स्रोत: पाठ = क्षेत्र(म,"source",८१९२); स्थिर विधि: पाठ = क्षेत्र(म,"mode",१०); स्थिर बाद: पाठ = क्षेत्र(म,"after_step",१);
+        यदि (नाम=="" || स्रोत=="" || पाठ्य.यूटीएफ८(स्रोत).आकार>८१९२ || !मान्यविकल्प(विधि,नया सूची<पाठ>{"sync","async"}) || !मान्यविकल्प(बाद,नया सूची<पाठ>{"0","1","2","3","4","5"}) || वेब.संख्या(बाद,५)>स्वीकृतियाँ) { फेंको नया वेबत्रुटि(४२२,"वैदिक चरण का नाम, स्रोत और स्थान जाँचें।"); }
+        क्रम=क्रम+१;
+        संसाधन (क: कथन = ड.तैयार("INSERT INTO flow_path_scripts VALUES (?,0,?,?,?,?,?,?)")) { क.पाठरखो(१,पहचान); क.पाठरखो(२,पथ); क.पाठरखो(३,वेब.अंक(क्रम)); क.पाठरखो(४,नाम); क.पाठरखो(५,बाद); क.पाठरखो(६,विधि); क.पाठरखो(७,स्रोत); क.चलाओ(); }
+    }
+}
+फलन प्रवाहस्क्रिप्टप्रकाशनजाँचो(ड: डेटाबेस, पहचान: पाठ, कर्ता: पाठ) -> शून्य {
+    स्थिर चरण: सूची<सर्ववस्तु> = नया सूची<सर्ववस्तु>();
+    संसाधन (क: कथन = ड.तैयार("SELECT name,source FROM flow_path_scripts WHERE version=0 AND flow_id=? ORDER BY path_position,after_step,position")) { क.पाठरखो(१,पहचान); जबतक (क.अगला()) { स्थिर म: मानचित्र<पाठ,सर्ववस्तु> = नया मानचित्र<पाठ,सर्ववस्तु>(); म["name"]=क.पाठलो(०); म["source"]=क.पाठलो(१); चरण.जोड़ो(म); } }
+    यदि (चरण.आकार()==०) { लौटाओ; }
+    यदि (!विस्तारचालू()) { फेंको नया वेबत्रुटि(५०३,"वैदिक निष्पादन सेवा उपलब्ध नहीं है।"); }
+    स्थिर मूल: मानचित्र<पाठ,सर्ववस्तु> = नया मानचित्र<पाठ,सर्ववस्तु>(); मूल["scripts"]=चरण;
+    स्थिर वार्ता: विस्तारवार्ता = नया विस्तारवार्ता(); वार्ता.मँगाओ("flow_validate",कर्ता,मूल);
+}
+फलन प्रवाहस्क्रिप्टसंदर्भ(ड: डेटाबेस, पहचान: पाठ) -> मानचित्र<पाठ,सर्ववस्तु> {
+    स्थिर फल: मानचित्र<पाठ,सर्ववस्तु> = नया मानचित्र<पाठ,सर्ववस्तु>();
+    संसाधन (क: कथन = ड.तैयार("SELECT CAST(flow_id AS TEXT),CAST(version AS TEXT),CAST(path_position AS TEXT),name,work_team FROM record_flow_paths WHERE record_id=?")) {
+        क.पाठरखो(१,पहचान); यदि (!क.अगला()) { लौटाओ फल; } फल["flow_id"]=क.पाठलो(०); फल["version"]=क.पाठलो(१); फल["path_position"]=क.पाठलो(२); फल["path_name"]=क.पाठलो(३); फल["work_team"]=क.पाठलो(४);
+    }
+    संसाधन (क: कथन = ड.तैयार("SELECT CAST(COALESCE(max(position),0) AS TEXT) FROM record_approval_steps WHERE record_id=? AND status='approved'")) { क.पाठरखो(१,पहचान); क.अगला(); फल["approved_position"]=क.पाठलो(०); }
+    स्थिर चरण: सूची<सर्ववस्तु> = नया सूची<सर्ववस्तु>();
+    संसाधन (क: कथन = ड.तैयार("SELECT CAST(position AS TEXT),name,team,status,reviewer,reason,decided FROM record_approval_steps WHERE record_id=? ORDER BY position")) { क.पाठरखो(१,पहचान); जबतक (क.अगला()) { स्थिर म: मानचित्र<पाठ,सर्ववस्तु> = नया मानचित्र<पाठ,सर्ववस्तु>(); म["position"]=क.पाठलो(०); म["name"]=क.पाठलो(१); म["team"]=क.पाठलो(२); म["status"]=क.पाठलो(३); म["reviewer"]=क.पाठलो(४); म["reason"]=क.पाठलो(५); म["decided"]=क.पाठलो(६); चरण.जोड़ो(म); } } फल["approval_steps"]=चरण;
+    स्थिर स्वीकृति: मानचित्र<पाठ,सर्ववस्तु> = नया मानचित्र<पाठ,सर्ववस्तु>();
+    संसाधन (क: कथन = ड.तैयार("SELECT status,reviewer,reason FROM approvals WHERE record_id=?")) { क.पाठरखो(१,पहचान); यदि (क.अगला()) { स्वीकृति["status"]=क.पाठलो(०); स्वीकृति["reviewer"]=क.पाठलो(१); स्वीकृति["reason"]=क.पाठलो(२); } } फल["approval"]=स्वीकृति;
+    लौटाओ फल;
+}
+फलन प्रवाहस्क्रिप्टउपलब्धताजाँचो(ड: डेटाबेस, पहचान: पाठ) -> शून्य {
+    संसाधन (क: कथन = ड.तैयार("SELECT 1 FROM record_flow_paths r JOIN flow_path_scripts s ON s.flow_id=r.flow_id AND s.version=r.version AND s.path_position=r.path_position WHERE r.record_id=? LIMIT 1")) { क.पाठरखो(१,पहचान); यदि (क.अगला()) { फेंको नया वेबत्रुटि(५०३,"वैदिक निष्पादन सेवा उपलब्ध नहीं है।"); } }
+}
