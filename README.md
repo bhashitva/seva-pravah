@@ -275,7 +275,7 @@ coverage, template placeholders, unexpected markup, and a current generated
 bundle, then tests safe interpolation and preservation of user content.
 `npm run test:languages -- --project=chromium` runs the language browser scenarios.
 CI requires these checks and the language scenarios on all five existing browser
-projects before deployment. The full browser matrix now contains 146 scenarios,
+projects before deployment. The full browser matrix now contains 151 scenarios,
 including returning-session persistence, unavailable storage, keyboard selection,
 translated dialog accessibility, original ticket content, role restrictions, and
 team assignment after switching languages. All ten languages are also checked
@@ -344,3 +344,8 @@ See `NOTICE` and `licenses/BHASH-APACHE-2.0.txt` for upstream attribution.
 The flow editor also includes an isolated Vedic step debugger with sample ticket JSON,
 breakpoints, variable/stack inspection, step/over/out/continue and discarded database
 effects. See [workflow step debugging](docs/workflow-scripts.md#test-a-draft-step-before-publishing).
+
+Administrators can also simulate the entire unsaved workflow: first-match branches,
+ordered approvals, shared Vedic step data and separately scheduled background steps.
+All simulated transitions and side effects stay in memory. See
+[whole-workflow simulation](docs/workflow-scripts.md#simulate-the-entire-draft-workflow).

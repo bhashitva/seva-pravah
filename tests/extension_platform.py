@@ -34,7 +34,13 @@ class ExtensionPlatform(unittest.TestCase):
     def tearDownClass(cls):
         if os.name=='nt':subprocess.run(['taskkill','/PID',str(cls.process.pid),'/T','/F'],capture_output=True)
         else:cls.process.terminate()
-        cls.process.wait(timeout=20);cls.log.close();cls.temp.cleanup()
+        cls.process.wait(timeout=20);cls.log.close()
+        # Windows can release child-process SQLite handles just after taskkill returns.
+        for attempt in range(20):
+            try:cls.temp.cleanup();break
+            except PermissionError:
+                if os.name!='nt' or attempt==19:raise
+                time.sleep(.1)
     def login(self,name='developer'):
         client=Client(self.origin);self.assertEqual(client.call('/session')[0],200);self.assertEqual(client.call('/login','POST',{'username':name,'password':self.password})[0],200);return client
     def ok(self,client,path,method='GET',body=None,status=200):
