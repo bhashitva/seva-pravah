@@ -35,6 +35,8 @@
         यदि (अ.पथमान.है("id")) { पहचान=अ.पथमान["id"]; }
         मान कार्य: पाठ = "प्रारूप सहेजा";
         संसाधन (ल: लेनदेन = ड.लेनदेन()) {
+            // Reserve the writer before revision checks and fresh publication replay.
+            एसक्यूएल(ड,"UPDATE flows SET revision=revision WHERE id=-1");
             यदि (पहचान!="") {
                 स्थिर अपेक्षित: पाठ = क्षेत्र(मूल,"revision",२०);
                 संसाधन (क: कथन = ड.तैयार("SELECT CAST(revision AS TEXT),CAST(published_version AS TEXT) FROM flows WHERE id=?")) {

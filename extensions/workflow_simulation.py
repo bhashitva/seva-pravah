@@ -46,9 +46,9 @@ def model(db,value):
 
 
 class Simulation:
-    def __init__(self,session,body):
+    def __init__(self,session,body,interactive=True):
         session['simulation']=self;self.execution=None
-        self.session=session;self.shadow=session['shadow'];self.engine=session['engine'];self.db=self.shadow.db
+        self.session=session;self.shadow=session['shadow'];self.engine=session['engine'];self.db=self.shadow.db;self.interactive=interactive;self.actions=[]
         self.model=model(session['source'],body.get('workflow'));self.creator=self.engine.who
         self.jobs=[];self.history=[];self.trace=[];self.execution=None;self.last={};self.state='ready';self.checkpoint=None;self.current=None;self.workflow=None;self.active=None;self.pending=[];self.previous=None
         sample=body.get('current',{})
@@ -112,7 +112,7 @@ class Simulation:
         rule=definition(script,workflow,operation);self.active=deepcopy(script);self.session['original']=deepcopy(current)
         self.event('script_started',name=script['name'],position=script['position'],mode=script['mode'],actor=self.engine.who)
         self.engine.abort_message=None
-        self.execution,result=self.engine.start(rule,current,previous,True,points)
+        self.execution,result=self.engine.start(rule,current,previous,self.interactive,points)
         self.consume(result)
 
     def consume(self,result):
@@ -181,7 +181,7 @@ class Simulation:
             self.running_job=index;self.begin('background')
             scope,params=self.shadow.access.scope('records')
             if not self.db.execute('SELECT 1 FROM records WHERE id=-1 AND ('+scope+')',params).fetchone():
-                self.rollback();self.jobs[index]['state']='failed';self.receipt(job['script'],'failed');self.event('background_access_denied',position=job['script']['position']);self.drive();return self.result()
+                self.rollback();self.jobs[index]['state']='failed';self.receipt(job['script'],'failed');self.event('background_access_denied',position=job['script']['position']);self.drive();self.actions.append({'mode':'background'});return self.result()
             self.start_script(job['script'],job['current'],job['workflow'],job['operation'],job['previous'],[])
             if not self.execution:self.drive()
         elif mode in ['step','over','out','continue']:
@@ -191,6 +191,8 @@ class Simulation:
             result=self.execution.runtime.invoke('resume',body);self.consume(result)
             if not self.execution and self.state!='error':self.drive()
         else:fail('Invalid workflow simulation action')
+        if mode in ['approve','reject']:self.actions.append({'mode':mode,'approval_position':body['approval_position'],'decision_actor':body.get('decision_actor') or self.session['owner'],'reason':body.get('reason','')})
+        elif mode=='background':self.actions.append({'mode':'background'})
         return self.result()
 
     def result(self):
@@ -198,7 +200,7 @@ class Simulation:
         if self.workflow:
             row=self.db.execute("SELECT * FROM record_approval_steps WHERE record_id=-1 AND status='pending'").fetchone();approval=dict(row) if row else None
         outcome='failed' if self.state=='error' or any(j['state']=='failed' for j in self.jobs) else 'rejected' if self.current and self.current['status']=='rejected' else 'passed' if self.state=='completed' else self.state
-        return {'state':self.state,'outcome':outcome,'simulation':True,'scope':'workflow','match':deepcopy(self.match),
+        return {'state':self.state,'outcome':outcome,'simulation':True,'scope':'workflow','creator':self.creator,'actions':deepcopy(self.actions),'match':deepcopy(self.match),
                 'current':deepcopy(self.current),'workflow':deepcopy(self.workflow),'approval':approval,
                 'script':deepcopy(self.active),'snapshot':self.last.get('snapshot'), 'logs':deepcopy(self.trace),
                 'steps':[dict(r) for r in self.db.execute('SELECT position,name,after_step,mode,state FROM record_flow_scripts WHERE record_id=-1 ORDER BY after_step,position')] if self.workflow else [],

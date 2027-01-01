@@ -20,3 +20,5 @@
 .flow-script-editor{margin-top:1.25rem;border-top:1px solid var(--border);padding-top:1rem}.flow-script-editor>ol{padding:0;list-style:none}.flow-script-editor>ol>li{border:1px solid var(--border);border-radius:8px;padding:1rem;margin:1rem 0;background:#f5f8f6}.flow-script-editor textarea{width:100%;min-width:0}.flow-script-preview{border-color:#6f87a7!important}.flow-script-editor .studio-output{max-height:12rem}@media(max-width:600px){.flow-script-editor .flow-actions{flex-wrap:wrap}.flow-script-editor>ol>li{padding:.65rem}}
 
 #flow-debug-dialog{width:min(900px,94vw)}.flow-debug-source{overflow:auto;max-height:18rem;padding-inline-start:3rem;background:var(--surface,#f5f7f6)}.flow-debug-source li{white-space:pre;font-family:monospace;padding:.25rem}.flow-debug-source [aria-current="step"]{background:#e3f0c5;color:#183620;font-weight:700;outline:2px solid #486b2b}
+
+#flow-cases-dialog{width:min(900px,94vw)}#flow-case-form textarea{width:100%;min-width:0}

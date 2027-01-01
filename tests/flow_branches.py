@@ -1,3 +1,4 @@
+from saved_case_fixture import prepare_case
 """Real Bhash branching, immutable snapshots, approval order and scoped handoffs."""
 import copy
 import sqlite3
@@ -6,6 +7,8 @@ from integration import WorkflowIntegration
 
 
 class FlowBranches(unittest.TestCase):
+    requires_extensions=True
+    stop=classmethod(WorkflowIntegration.stop.__func__)
     setUpClass=classmethod(WorkflowIntegration.setUpClass.__func__)
     start=classmethod(WorkflowIntegration.start.__func__)
     tearDownClass=classmethod(WorkflowIntegration.tearDownClass.__func__)
@@ -30,6 +33,7 @@ class FlowBranches(unittest.TestCase):
             invalid=copy.deepcopy(draft);invalid.update(change);self.assertEqual(admin.call('/api/flows','POST',invalid)[0],422)
         code,result=admin.call('/api/flows','POST',draft);self.assertEqual(code,200);fid=result['id']
         def row():return next(f for f in admin.call('/api/flows')[1]['flows'] if f['id']==fid)
+        prepare_case(admin,fid)
         self.assertEqual(admin.call(f'/api/flows/{fid}/publish','POST',dict(revision=row()['revision']))[0],200)
         default=ticket();self.assertEqual(detail(default)['records'][0]['team'],'सुरक्षा दल')
         self.assertEqual(a.call('/api/records/'+default)[0],404)
@@ -63,8 +67,9 @@ class FlowBranches(unittest.TestCase):
             for collection in ['approval_steps','workflow_paths']:
                 self.assertTrue(all(item['record_id'] in ids for item in visible[collection]))
         self.assertEqual(admin.call(f'/api/flows/{fid}','PUT',old)[0],200)
+        prepare_case(admin,fid)
         self.assertEqual(admin.call(f'/api/flows/{fid}/publish','POST',dict(revision=row()['revision']))[0],200)
-        self.process.terminate();self.process.wait(timeout=15);self.log.close();self.start()
+        self.stop();self.start()
         admin=self.login('manager');creator=self.login('agent');a=self.login('review-a');b=self.login('review-b');c=self.login('review-c')
         # Helpers' explicit clients avoid relying on pre-restart cookie jars.
         state=detail(in_flight,admin);self.assertEqual(state['approval_steps'][1]['team'],'सुरक्षा दल')

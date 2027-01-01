@@ -9,6 +9,7 @@ window.FlowDebugger=(()=>{
     dialog().querySelectorAll('[data-flow-debug]').forEach(b=>b.disabled=busy||(b.dataset.flowDebug==='start'?running:!running||b.dataset.flowDebug!=='stop'&&selected?.whole&&last?.state!=='paused'));
     for(const field of $('flow-debug-form').querySelectorAll('input,textarea'))field.disabled=busy||running&&!(selected?.whole&&field.name==='breakpoints');
     dialog().querySelectorAll('[data-flow-sim]').forEach(b=>b.disabled=busy||!running||(b.dataset.flowSim==='background'?!last?.jobs?.some(j=>j.state==='queued')||last?.state==='paused':last?.state!=='approval'));
+    $('flow-case-capture').hidden=!selected?.whole;$('flow-case-capture').disabled=busy||!['completed','rejected','error','no_match'].includes(last?.state);
   };
   async function discard(id){if(id)try{await api(`/${id}/stop`,{});}catch{}}
   async function stop(){const id=identity;identity=null;pendingStop=pendingStop.then(()=>discard(id));await pendingStop;}
@@ -57,6 +58,12 @@ window.FlowDebugger=(()=>{
     dialog().querySelectorAll('[data-flow-debug]').forEach(b=>{if(b.dataset.flowDebug!=='start')b.onclick=()=>void action(b.dataset.flowDebug);});
     dialog().querySelectorAll('[data-flow-sim]').forEach(b=>b.onclick=()=>void action(b.dataset.flowSim));
     $('flow-simulate').onclick=openWorkflow;
+    $('flow-case-capture').onclick=()=>{
+      const form=$('flow-debug-form'),expected={outcome:last.outcome,state:last.state,approvals:(last.workflow?.approval_steps||[]).map(s=>s.status),scripts:(last.steps||[]).map(s=>s.state),jobs:(last.jobs||[]).map(s=>s.state)};
+      if(last.match?.path_position!==undefined)expected.path_position=last.match.path_position;
+      if(last.current)expected.current=Object.fromEntries(Object.entries(last.current).filter(([k])=>['status','team'].includes(k)||k.startsWith('u_')));
+      void FlowCases.open($('flow-form').dataset.id,{name:'',creator:last.creator,sample:JSON.parse(form.elements.current.value),actions:last.actions||[],expected});
+    };
     dialog().querySelector('[data-close-flow-debug]').onclick=()=>dialog().close();
     dialog().addEventListener('close',()=>{++epoch;void stop();});
     $('flow-dialog').addEventListener('close',()=>{if(dialog().open)dialog().close();});

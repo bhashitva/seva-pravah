@@ -1,3 +1,4 @@
+from saved_case_fixture import prepare_case
 """Real Bhash/Vedic workflow execution, snapshots, rollback and permissions."""
 import copy
 import time
@@ -64,7 +65,7 @@ class FlowScriptSteps(unittest.TestCase):
         def catalog():return self.ok(admin,'/api/flows')
         def row():return next(f for f in catalog()['flows'] if f['id']==fid)
         def save(value):self.ok(admin,f'/api/flows/{fid}','PUT',{**value,'revision':row()['revision']})
-        def publish():self.ok(admin,f'/api/flows/{fid}/publish','POST',dict(revision=row()['revision']))
+        def publish():prepare_case(admin,fid);self.ok(admin,f'/api/flows/{fid}/publish','POST',dict(revision=row()['revision']))
         def create(client=admin,priority='2',expected=201):
             code,result=client.call('/api/records','POST',dict(kind='incident',title='Workflow script fixture',description='',department='IT',priority=priority,ci='',custom={'u_flow_score':0}))
             self.assertEqual(code,expected,result);return result['id'] if code==201 else result
