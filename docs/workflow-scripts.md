@@ -53,7 +53,7 @@ before the first statement. Use **अगली पंक्ति**, **अगल
 The highlighted source line and **चर, कॉल स्टैक और लॉग** panel show variables,
 stack frames, current data, runtime errors, messages and staged table effects.
 
-This tests the selected step's unsaved source, not an entire workflow or automatic
+The step's **डिबगर** button tests that selected step's unsaved source, not an entire workflow or automatic
 branch selection. The selected branch, placement and approval definitions supply
 `context.workflow`, with synthetic approval rows marked approved up to that
 placement. Earlier scripts are not replayed; supply their expected custom-field
@@ -77,6 +77,56 @@ server sessions expire after ten minutes. Existing runtime and session limits ap
 CI requires the workflow debugger API integration test and its browser/keyboard/
 accessibility scenario across Chromium, Firefox, WebKit and both mobile projects
 before deployment, alongside the existing workflow execution and rollback checks.
+
+### Simulate the entire draft workflow
+
+Choose **पूरे प्रवाह का परीक्षण** in the flow editor to test its current, unsaved
+definition. Enter sample ticket JSON and optionally a creator username in
+**उपयोगकर्ता के रूप में**. **डिबग शुरू करें** checks the workflow's ticket type
+and priority, then chooses the first matching conditional branch in display
+order, falling back to the main path. A trigger mismatch is shown explicitly.
+The simulation timeline and JSON inspector show the selected path, condition
+checks, ticket values, approvals, script receipts, queued steps, actors and events.
+
+Each synchronous Vedic step pauses at its first statement. Existing breakpoint,
+variable, stack and step/over/out/continue controls apply to the active source.
+Continue finishes that source and pauses at the next script. Breakpoints are
+cleared when moving to a different script; set them for the displayed source.
+Earlier script CRUD changes remain available to later steps in the working copy.
+
+At an approval boundary, enter an optional **निर्णय देने वाला उपयोगकर्ता** and
+reason, then choose **स्वीकृत करें** or **अस्वीकार करें**. A blank decision user
+uses the administrator who opened the debugger. The selected reviewer must have
+approval permission and access to that review team, matching real ticket review.
+Approving advances one step, updates the ticket's team/status and approval context,
+and runs that boundary's scripts. Rejection skips future waiting approvals and
+scripts, retaining already queued background steps. The creator account remains
+the synthetic ticket's owner throughout.
+
+Asynchronous steps queue without blocking approvals. **पृष्ठभूमि चरण चलाएँ**
+starts the first queued step interactively, under its original actor and frozen
+transition context. You may run it between approvals or after the final decision.
+This is one explicit scheduling order for testing; production background timing
+is independent and is not guaranteed to match that order. Failed background steps
+roll back their own writes and show a failed outcome without undoing approvals.
+Synchronous failures roll back their entire simulated creation/approval transition,
+including other writes and jobs queued by that transition. Earlier successful
+transitions remain visible in the inspector. Restart to try a failed transition again.
+
+The entire workflow stays in one bounded in-memory copy. No real ticket, draft,
+approval, script receipt or job is saved, and the real job worker never receives
+these simulated jobs. All source, path and approval limits still apply. Current
+account permissions are checked for each action and data access. Tests cover this
+draft workflow's routing and Vedic steps; unrelated global ticket before/after
+rules are not automatically replayed. Business rules invoked by script CRUD still
+run in the private copy; their queued side effects remain staged and are discarded.
+This is an execution debugger, not a performance or external integration simulator.
+
+CI explicitly requires the whole-workflow API integration test, as well as the
+full browser and accessibility matrix, before deployment. The regression checks
+first-match routing, fallback, trigger mismatch, approval handoffs/permissions,
+rejection, script ordering and current values, background work, rollback and
+unchanged live database state.
 
 The source is interpreted by the existing bounded server-side Vedic runtime.
 `वर्तमान` / `current`, `पूर्व` / `previous`, and `संदर्भ` / `context` remain available.

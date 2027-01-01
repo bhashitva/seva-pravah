@@ -12,6 +12,7 @@ from .engine import RuleEngine,Shadow,active_rules
 from .runtime import VedicRuntime
 from .workflows import execute_steps,job_receipt
 from . import workflow_debug
+from .workflow_simulation import Simulation
 
 OPERATIONS={'create','update','delete','assign','team','comment','approve','load','change'}
 FIELDS={'create':{'records':{'kind','title','description','priority','department','ci','team'},'assets':{'id','name','kind','owner','status'},'relations':{'source','target'}},'update':{'records':{'status','assignee'}},'assign':{'records':{'assignee'}},'team':{'records':{'team'}},'comment':{'records':{'text'}},'approve':{'records':{'status','reason'}}}
@@ -181,6 +182,7 @@ class Platform:
         finally:shadow.close()
 
     def close_session(self,session):
+        if session.get('simulation'):session['simulation'].close()
         execution=session.get('execution')
         if execution:execution.runtime.close();session['execution']=None
         session['shadow'].close();session['source'].close()
@@ -220,13 +222,20 @@ class Platform:
             with self.session_lock:
                 if sum(s.get('kind')!='client_operation' for s in self.sessions.values())>=2 or any(s['owner']==who and s.get('kind')!='client_operation' for s in self.sessions.values()):source.close();fail('Close the existing debugger before starting another',409)
                 target=body.get('target','server');run_as=body.get('as_user') or who
-                if 'workflow_step' in body and (body.get('record_id') or target!='server' or body.get('table','records')!='records'):fail('Workflow debugging requires a server-side ticket sample')
+                if ('workflow_step' in body or 'workflow' in body) and (body.get('record_id') or target!='server' or body.get('table','records')!='records'):fail('Workflow debugging requires a server-side ticket sample')
+                if 'workflow_step' in body and 'workflow' in body:fail('Choose one workflow debug mode')
                 actor(source,run_as);table=body.get('table','records');table_info(source,table)
                 current=record(source,run_as,table,body.get('record_id')) if body.get('record_id') else body.get('current',{})
                 if not isinstance(current,dict):source.close();fail('Debug context must be an object')
-                shadow=Shadow(source,run_as);engine=RuleEngine(shadow.db,run_as,shadow.access,metadata=source)
+                shadow=Shadow(source,who if 'workflow' in body else run_as)
+                if 'workflow' in body:shadow.access=DataAccess(shadow.db,run_as,source,ensure=shadow.ensure)
+                engine=RuleEngine(shadow.db,run_as,shadow.access,metadata=source)
                 identity=str(uuid.uuid4());rule={'id':'debug','version':0,'name':'Debug','source':body.get('source',''),'table':table,'operation':body.get('operation','create'),'timing':body.get('timing','before')}
                 session={'owner':who,'source':source,'shadow':shadow,'engine':engine,'target':target,'touched':time.monotonic(),'lock':threading.Lock()}
+                if 'workflow' in body:
+                    session['kind']='workflow'
+                    simulation=Simulation(session,body);self.sessions[identity]=session
+                    return {'id':identity,'target':'server','result':simulation.result()}
                 if 'workflow_step' in body:
                     rule,current=workflow_debug.prepare(shadow,run_as,body)
                     session.update(kind='workflow_step',original=deepcopy(current))
@@ -241,6 +250,7 @@ class Platform:
                 self.sessions[identity]=session
                 return {'id':identity,'target':target,'result':result}
         except BaseException:
+            if 'session' in locals() and session.get('simulation'):session['simulation'].close()
             if shadow is not None:
                 try:shadow.close()
                 except Exception:pass
@@ -258,6 +268,15 @@ class Platform:
                 return {'state':'stopped'}
             if action=='data' and session['target']=='client':return {'value':engine.host(body['op'],body.get('args',[]))}
             if action!='resume' or session['target']!='server':fail('Invalid debugger action')
+            if session.get('simulation'):
+                simulation=session['simulation']
+                try:result=simulation.resume(body)
+                except Exception as error:
+                    if not simulation.checkpoint:raise
+                    simulation.close();simulation.rollback();simulation.state='error'
+                    simulation.trace.append({'level':'error','message':str(error)[:2000]})
+                    simulation.event('transition_rolled_back');result=simulation.result()
+                return {'id':identity,'target':'server','result':result}
             execution=session.get('execution')
             if not execution:fail('Debugger execution already finished',409)
             actor(session['source'],engine.who)

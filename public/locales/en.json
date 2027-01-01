@@ -561,5 +561,10 @@
   "＋ स्वीकृति चरण जोड़ें": "＋ Add approval step",
   "वैदिक चरण का परीक्षण": "Test Vedic step",
   "नमूना टिकट (JSON)": "Sample ticket (JSON)",
-  "यह परीक्षण अलग कार्य प्रति में चलता है। टिकट, डेटा और पृष्ठभूमि कार्य सहेजे नहीं जाते।": "This test runs in a separate working copy. Tickets, data, and background jobs are not saved."
+  "यह परीक्षण अलग कार्य प्रति में चलता है। टिकट, डेटा और पृष्ठभूमि कार्य सहेजे नहीं जाते।": "This test runs in a separate working copy. Tickets, data, and background jobs are not saved.",
+  "अनुकरण का क्रम": "Simulation timeline",
+  "नमूना टिकट इस प्रवाह की शर्त से मेल नहीं खाता।": "The sample ticket does not match this workflow condition.",
+  "निर्णय देने वाला उपयोगकर्ता": "Decision user",
+  "पूरे प्रवाह का परीक्षण": "Test entire workflow",
+  "पृष्ठभूमि चरण चलाएँ": "Run background step"
 }

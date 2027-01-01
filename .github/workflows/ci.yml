@@ -66,7 +66,7 @@ jobs:
       - name: Real Vedic runtime, data permissions, transactions, async jobs and debugger tests
         run: |
           python3 -m unittest discover -s tests -p 'test_extension_*.py' -v
-          python3 -m unittest -v extension_platform.ExtensionPlatform flow_scripts.FlowScriptSteps workflow_debug.WorkflowDebugger
+          python3 -m unittest -v extension_platform.ExtensionPlatform flow_scripts.FlowScriptSteps workflow_debug.WorkflowDebugger workflow_simulation.WorkflowSimulation
         env:
           SEVA_TEST_JAR: build/seva.jar
           PYTHONPATH: .:tests
