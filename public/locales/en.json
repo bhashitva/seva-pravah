@@ -558,5 +558,8 @@
   "＋ शर्त वाली शाखा जोड़ें": "＋ Add conditional branch",
   "＋ संपत्ति जोड़ें": "＋ Add asset",
   "＋ संबंध जोड़ें": "＋ Add relationship",
-  "＋ स्वीकृति चरण जोड़ें": "＋ Add approval step"
+  "＋ स्वीकृति चरण जोड़ें": "＋ Add approval step",
+  "वैदिक चरण का परीक्षण": "Test Vedic step",
+  "नमूना टिकट (JSON)": "Sample ticket (JSON)",
+  "यह परीक्षण अलग कार्य प्रति में चलता है। टिकट, डेटा और पृष्ठभूमि कार्य सहेजे नहीं जाते।": "This test runs in a separate working copy. Tickets, data, and background jobs are not saved."
 }

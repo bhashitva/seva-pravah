@@ -103,6 +103,7 @@
                 अ.जोड़ो("GET","/i18n.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/i18n.js"),"text/javascript; charset=utf-8"));
                 अ.जोड़ो("GET","/users.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/users.js"),"text/javascript; charset=utf-8"));
                 अ.जोड़ो("GET","/flow-paths.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/flow-paths.js"),"text/javascript; charset=utf-8"));
+                अ.जोड़ो("GET","/flow-debugger.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/flow-debugger.js"),"text/javascript; charset=utf-8"));
                 अ.जोड़ो("GET","/flow-scripts.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/flow-scripts.js"),"text/javascript; charset=utf-8"));
                 अ.जोड़ो("GET","/flows.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/flows.js"),"text/javascript; charset=utf-8"));
                 अ.जोड़ो("GET","/extensions.js",नया स्थिरपृष्ठ(फ़ाइल.पाठपढ़ो("public/extensions.js"),"text/javascript; charset=utf-8"));

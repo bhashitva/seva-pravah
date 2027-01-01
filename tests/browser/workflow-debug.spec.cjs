@@ -1,0 +1,32 @@
+const {test,expect}=require('@playwright/test');
+const AxeBuilder=require('@axe-core/playwright').default;
+const {login,api}=require('./helpers.cjs');
+test.setTimeout(90000);
+
+test('workflow step debugger inspects samples, steps, breakpoints and discarded writes with dialog focus',async({page})=>{
+ await login(page,'script-flow-admin','workflows');
+ const before=await (await api(page,'/api/flows')).json();
+ for(const [path,body] of [['tables',{name:'u_workflow_debug_ui',label:'Debug UI',access:'owner'}],['columns',{table:'u_workflow_debug_ui',name:'u_name',type:'text'}]])expect([200,409]).toContain((await api(page,'/api/extensions/'+path,'POST',body)).status());
+ await page.getByRole('button',{name:'＋ नया प्रवाह',exact:true}).click();const editor=page.locator('#flow-dialog');
+ await editor.getByRole('button',{name:'＋ वैदिक चरण जोड़ें',exact:true}).click();
+ const step=editor.locator('[data-script-index="0"]');const source='मान अंक = वर्तमान.priority;\nजोड़ो("u_workflow_debug_ui", [["u_name", अंक]]);\nवद(अंक);';
+ await step.getByRole('textbox',{name:'वैदिक स्रोत',exact:true}).fill(source);
+ const trigger=step.getByRole('button',{name:'डिबगर',exact:true});await trigger.click();
+ const dialog=page.locator('#flow-debug-dialog'),sample=dialog.getByRole('textbox',{name:'नमूना टिकट (JSON)',exact:true}),state=dialog.locator('#flow-debug-state');
+ await expect(dialog.locator('h2')).toBeFocused();
+ await sample.fill('{');await dialog.getByRole('button',{name:'डिबग शुरू करें'}).click();await expect(dialog.locator('[role="alert"]')).not.toBeEmpty();
+ await sample.fill(JSON.stringify({priority:'2',title:'Isolated browser sample'}));await dialog.getByLabel('विराम बिंदु (पंक्ति संख्या)',{exact:true}).fill('3');
+ await dialog.getByRole('button',{name:'डिबग शुरू करें'}).click();await expect(state).toContainText('"state": "paused"');await expect(dialog.locator('[aria-current="step"]')).toHaveText('मान अंक = वर्तमान.priority;');await expect(sample).toBeDisabled();
+ await dialog.getByRole('button',{name:'अगली पंक्ति',exact:true}).click();await expect(state).toContainText('"अंक": "2"');await expect(dialog.locator('[aria-current="step"]')).toContainText('जोड़ो');
+ const axe=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze();expect(axe.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
+ expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ const controls=dialog.locator('button:enabled,input:enabled,textarea:enabled,[tabindex="0"]');await controls.last().focus();await page.keyboard.press('Tab');await expect(dialog.getByRole('button',{name:'बंद करें',exact:true})).toBeFocused();
+ await dialog.getByRole('button',{name:'अगला कथन',exact:true}).click();await expect(dialog.locator('[aria-current="step"]')).toHaveText('वद(अंक);');await expect(state).toContainText('u_workflow_debug_ui');
+ await dialog.getByRole('button',{name:'जारी रखें',exact:true}).click();await expect(state).toContainText('"state": "completed"');await expect(sample).toBeEnabled();
+ const result=await (await api(page,'/api/extensions/data','POST',{op:'query',args:['u_workflow_debug_ui',[]]})).json();expect(result.value).toEqual([]);
+ await dialog.getByRole('button',{name:'डिबग शुरू करें'}).click();await expect(state).toContainText('"state": "paused"');
+ const stopped=page.waitForResponse(r=>new URL(r.url()).pathname.match(/\/api\/extensions\/debug\/[^/]+\/stop$/));await page.keyboard.press('Escape');await stopped;
+ await expect(dialog).toBeHidden();await expect(trigger).toBeFocused();await expect(editor).toBeVisible();await expect(step.getByRole('textbox',{name:'वैदिक स्रोत',exact:true})).toHaveValue(source);
+ await trigger.click();await dialog.getByRole('button',{name:'डिबग शुरू करें'}).click();await expect(state).toContainText('"state": "paused"');await dialog.getByRole('button',{name:'रोकें',exact:true}).click();await expect(state).toContainText('"state": "stopped"');await page.keyboard.press('Escape');await page.keyboard.press('Escape');
+ expect(await (await api(page,'/api/flows')).json()).toEqual(before);
+});

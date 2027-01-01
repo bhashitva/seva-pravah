@@ -11,6 +11,7 @@ from .data import (CORE,DataAccess,PlatformError,actor,bump,columns,connect,defi
 from .engine import RuleEngine,Shadow,active_rules
 from .runtime import VedicRuntime
 from .workflows import execute_steps,job_receipt
+from . import workflow_debug
 
 OPERATIONS={'create','update','delete','assign','team','comment','approve','load','change'}
 FIELDS={'create':{'records':{'kind','title','description','priority','department','ci','team'},'assets':{'id','name','kind','owner','status'},'relations':{'source','target'}},'update':{'records':{'status','assignee'}},'assign':{'records':{'assignee'}},'team':{'records':{'team'}},'comment':{'records':{'text'}},'approve':{'records':{'status','reason'}}}
@@ -219,14 +220,19 @@ class Platform:
             with self.session_lock:
                 if sum(s.get('kind')!='client_operation' for s in self.sessions.values())>=2 or any(s['owner']==who and s.get('kind')!='client_operation' for s in self.sessions.values()):source.close();fail('Close the existing debugger before starting another',409)
                 target=body.get('target','server');run_as=body.get('as_user') or who
+                if 'workflow_step' in body and (body.get('record_id') or target!='server' or body.get('table','records')!='records'):fail('Workflow debugging requires a server-side ticket sample')
                 actor(source,run_as);table=body.get('table','records');table_info(source,table)
                 current=record(source,run_as,table,body.get('record_id')) if body.get('record_id') else body.get('current',{})
                 if not isinstance(current,dict):source.close();fail('Debug context must be an object')
                 shadow=Shadow(source,run_as);engine=RuleEngine(shadow.db,run_as,shadow.access,metadata=source)
                 identity=str(uuid.uuid4());rule={'id':'debug','version':0,'name':'Debug','source':body.get('source',''),'table':table,'operation':body.get('operation','create'),'timing':body.get('timing','before')}
                 session={'owner':who,'source':source,'shadow':shadow,'engine':engine,'target':target,'touched':time.monotonic(),'lock':threading.Lock()}
+                if 'workflow_step' in body:
+                    rule,current=workflow_debug.prepare(shadow,run_as,body)
+                    session.update(kind='workflow_step',original=deepcopy(current))
                 if target=='server':
                     execution,result=engine.start(rule,current,body.get('previous'),True,body.get('breakpoints',[]));session['execution']=execution
+                    if session.get('kind')=='workflow_step':result=workflow_debug.snapshot(session,result)
                     if result['state']!='paused':execution.runtime.close();session['execution']=None
                 elif target=='client':
                     if not isinstance(rule['source'],str) or len(rule['source'].encode())>65536:shadow.close();source.close();fail('Source limit exceeded')
@@ -254,8 +260,13 @@ class Platform:
             if action!='resume' or session['target']!='server':fail('Invalid debugger action')
             execution=session.get('execution')
             if not execution:fail('Debugger execution already finished',409)
+            actor(session['source'],engine.who)
+            if session.get('kind')=='workflow_step':
+                workflow_debug.breakpoints(body,len(execution.rule['source'].splitlines()))
+                if body.get('mode') not in ['step','over','out','continue']:fail('Invalid workflow debug command')
             try:result=execution.runtime.invoke('resume',body)
             except BaseException:execution.runtime.close();session['execution']=None;raise
+            if session.get('kind')=='workflow_step':result=workflow_debug.snapshot(session,result)
             if result['state']!='paused':execution.runtime.close();session['execution']=None
             return {'id':identity,'target':'server','result':result,'messages':engine.messages}
         finally:session['lock'].release()

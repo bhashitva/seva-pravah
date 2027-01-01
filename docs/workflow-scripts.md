@@ -42,6 +42,42 @@ administrator-only; ticket progress follows the existing record visibility rules
 
 ## Context and data access
 
+### Test a draft step before publishing
+
+In the flow editor, choose **डिबगर** on any Vedic step, including a step in a
+conditional branch. Enter **नमूना टिकट (JSON)** and optional **उपयोगकर्ता के रूप
+में** (an active account username); leaving it blank runs as the administrator.
+Comma-separated source line numbers set breakpoints. **डिबग शुरू करें** pauses
+before the first statement. Use **अगली पंक्ति**, **अगला कथन**, **बाहर आएँ**, or
+**जारी रखें** to step into, step over, step out, or continue to a breakpoint.
+The highlighted source line and **चर, कॉल स्टैक और लॉग** panel show variables,
+stack frames, current data, runtime errors, messages and staged table effects.
+
+This tests the selected step's unsaved source, not an entire workflow or automatic
+branch selection. The selected branch, placement and approval definitions supply
+`context.workflow`, with synthetic approval rows marked approved up to that
+placement. Earlier scripts are not replayed; supply their expected custom-field
+values in the sample. Both sync and async steps execute interactively in this
+debugger; no background worker is started for the sample. The current record is
+read-only, matching published execution. Use typed CRUD for custom fields.
+
+Each session uses a separate in-memory working copy and a synthetic ticket with
+ID `-1`, creator set to the selected actor, and draft flow/version `-1`/`0`.
+Sample fields accept existing ticket column names and their real types, including
+custom `u_` columns. Identity, creator, revision, created/updated timestamps and
+team are supplied by the debugger; do not put those fields in sample JSON.
+Other readable rows retain the selected actor's existing record permissions.
+Writes, rule side effects and queued jobs stay in the working copy and are never
+committed to the live database. Stop, completion, errors or closing the dialog
+discard that copy. Editing sample data requires stopping and starting a new run.
+Closing the debugger returns focus to its step button and preserves the flow
+draft. A debugger session cannot be used by another administrator; abandoned
+server sessions expire after ten minutes. Existing runtime and session limits apply.
+
+CI requires the workflow debugger API integration test and its browser/keyboard/
+accessibility scenario across Chromium, Firefox, WebKit and both mobile projects
+before deployment, alongside the existing workflow execution and rollback checks.
+
 The source is interpreted by the existing bounded server-side Vedic runtime.
 `वर्तमान` / `current`, `पूर्व` / `previous`, and `संदर्भ` / `context` remain available.
 During workflow execution, `संदर्भ.workflow` includes `flow_id`, `version`,
