@@ -56,10 +56,11 @@ class WorkflowDebugger(unittest.TestCase):
             self.assertEqual(result['state'],'error');self.assertIn(message,str(result['logs']))
             self.ok(admin,f"/api/extensions/debug/{run['id']}/stop",'POST',{})
         # After-approval context uses the selected branch and the updated review snapshot.
-        approved=copy.deepcopy(body);approved['workflow_step']['after_step']=1;approved['source']='वद(संदर्भ.workflow.approval_steps[०].status);';approved['breakpoints']=[]
+        approved=copy.deepcopy(body);approved['workflow_step']['after_step']=1;approved['source']='वद(संदर्भ.workflow.approval_steps[०].status); वद(वर्तमान.status);';approved['breakpoints']=[]
         run=self.ok(admin,'/api/extensions/debug','POST',approved)
         result=self.ok(admin,f"/api/extensions/debug/{run['id']}/resume",'POST',{'mode':'out'})['result']
         self.assertEqual(result['state'],'completed');self.assertIn('approved',str(result['logs']))
+        self.assertIn('in_progress',str(result['logs']))
         self.ok(admin,f"/api/extensions/debug/{run['id']}/stop",'POST',{})
 
 

@@ -38,7 +38,7 @@ def prepare(shadow, who, body):
         status='approved' if index<=boundary else 'pending' if index==boundary+1 else 'waiting'
         workflow['approval_steps'].append({'position':str(index),'name':item['name'],'team':review_team,
                                   'status':status,'reviewer':who if index<=boundary else '', 'reason':'','decided':stamp() if index<=boundary else ''})
-    current['status']='awaiting_approval' if boundary<len(steps) else current['status']
+    current['status']='awaiting_approval' if boundary<len(steps) else 'in_progress' if boundary else current['status']
     current['team']=workflow['approval_steps'][boundary]['team'] if boundary<len(steps) else team
     shadow.overlay('records',current)
     row=dict(shadow.db.execute('SELECT * FROM records WHERE id=-1').fetchone())
