@@ -275,7 +275,7 @@ coverage, template placeholders, unexpected markup, and a current generated
 bundle, then tests safe interpolation and preservation of user content.
 `npm run test:languages -- --project=chromium` runs the language browser scenarios.
 CI requires these checks and the language scenarios on all five existing browser
-projects before deployment. The full browser matrix now contains 151 scenarios,
+projects before deployment. The full browser matrix now contains 156 scenarios,
 including returning-session persistence, unavailable storage, keyboard selection,
 translated dialog accessibility, original ticket content, role restrictions, and
 team assignment after switching languages. All ten languages are also checked
@@ -349,3 +349,7 @@ Administrators can also simulate the entire unsaved workflow: first-match branch
 ordered approvals, shared Vedic step data and separately scheduled background steps.
 All simulated transitions and side effects stay in memory. See
 [whole-workflow simulation](docs/workflow-scripts.md#simulate-the-entire-draft-workflow).
+
+All workflow publications now require saved simulation cases to pass fresh server-side
+replay. Administrators can capture examples, edit expected outcomes and replay suites
+from the Devanagari editor. See [saved cases and the publication gate](docs/workflow-scripts.md#save-replay-and-require-simulation-cases-before-publishing).

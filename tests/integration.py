@@ -8,6 +8,7 @@ import socket
 import sqlite3
 import subprocess
 import tempfile
+import sys
 import time
 import unittest
 import faulthandler
@@ -68,7 +69,11 @@ class WorkflowIntegration(unittest.TestCase):
     def start(cls):
         cls.log_path=Path(cls.temp.name)/'server.log'
         cls.log=cls.log_path.open('wb')
-        cls.process=subprocess.Popen(['java','-jar',APP_JAR,f'--db={cls.db}',f'--port={cls.port}','--local=true'],cwd=ROOT,stdout=cls.log,stderr=subprocess.STDOUT)
+        command=['java','-jar',APP_JAR,f'--db={cls.db}',f'--port={cls.port}','--local=true'];env=dict(os.environ)
+        if getattr(cls,'requires_extensions',False):
+            with socket.socket() as connection:connection.bind(('127.0.0.1',0));env['SEVA_EXTENSION_PORT']=str(connection.getsockname()[1])
+            command=[sys.executable,'scripts/start_platform.py',f'--db={cls.db}',f'--port={cls.port}','--local=true'];env['SEVA_TEST_JAR']=str((ROOT/APP_JAR).resolve())
+        cls.process=subprocess.Popen(command,cwd=ROOT,env=env,stdout=cls.log,stderr=subprocess.STDOUT)
         for _ in range(100):
             if cls.process.poll() is not None:
                 raise RuntimeError(cls.log_path.read_text(errors='replace'))
@@ -80,11 +85,19 @@ class WorkflowIntegration(unittest.TestCase):
         raise RuntimeError('Server did not become ready')
 
     @classmethod
+    def stop(cls):
+        if getattr(cls,'requires_extensions',False) and os.name=='nt':subprocess.run(['taskkill','/PID',str(cls.process.pid),'/T','/F'],capture_output=True)
+        else:cls.process.terminate()
+        cls.process.wait(timeout=15);cls.log.close()
+
+    @classmethod
     def tearDownClass(cls):
-        cls.process.terminate()
-        cls.process.wait(timeout=15)
-        cls.log.close()
-        cls.temp.cleanup()
+        WorkflowIntegration.stop.__func__(cls)
+        for attempt in range(20):
+            try:cls.temp.cleanup();break
+            except PermissionError:
+                if os.name!='nt' or attempt==19:raise
+                time.sleep(.1)
 
     def login(self, name):
         c=Client(self.origin)

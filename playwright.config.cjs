@@ -1,3 +1,5 @@
+// One ephemeral credential is shared by this run's workers and disposable servers.
+process.env.SEVA_BROWSER_PASSWORD ||= require('node:crypto').randomBytes(24).toString('base64url');
 const { defineConfig, devices } = require('@playwright/test');
 
 const projects = [

@@ -128,6 +128,78 @@ first-match routing, fallback, trigger mismatch, approval handoffs/permissions,
 rejection, script ordering and current values, background work, rollback and
 unchanged live database state.
 
+### Save, replay and require simulation cases before publishing
+
+Every workflow now requires at least one saved test case. **प्रकाशित करें** reruns
+all its saved cases on the server against the current stored draft and current
+account permissions. Any failed, incomplete or timed-out replay blocks publication;
+the previously published version stays active. Client success flags and old passing
+reports cannot approve a new publication. This applies to workflows without Vedic
+steps too. Existing published versions keep running; their next publication needs
+saved cases and the capability service must be available.
+
+Save the flow draft first. Run **पूरे प्रवाह का परीक्षण** to completion, then choose
+**परीक्षण के रूप में सहेजें**. The case editor captures its sample ticket, creator,
+approval/background actions and observed expected outcome. Give it a name, review
+the JSON expectations, and choose **परीक्षण सहेजें**. Alternatively open **सहेजे गए
+परीक्षण** in a saved flow and author an example directly. Save any flow edits before
+opening cases: case replay uses the stored draft, not unsaved editor changes.
+
+The case selector reloads persisted examples. Edit and save an example or choose
+**परीक्षण मिटाएँ** to delete it. **सभी परीक्षण चलाएँ** replays the whole saved suite
+and shows actual values and field-by-field differences. Last-run reports are marked
+old after draft changes; publication always replays regardless of their displayed
+status. Saving a case edit removes its old report. Cases are shared by administrators
+and cannot be read or changed by regular users. Concurrent edits use case revisions;
+stale edits/deletions return a conflict instead of overwriting another administrator.
+
+Cases store a fixed creator username and fixed decision usernames. Blank creator
+or decision users are resolved to the saving administrator; changing the publisher
+does not grant a test actor new permissions. A replay's database effects stay in a
+fresh private copy per case, while the case and its latest report are persisted.
+Expectations are explicit assertions, not an automatic baseline approval.
+
+Example case for a two-step approval flow with one asynchronous step:
+
+```json
+{
+  "name": "Urgent approval path",
+  "creator": "ticket-user",
+  "sample": {"priority": "1", "department": "IT"},
+  "actions": [
+    {"mode": "approve", "approval_position": 1, "decision_actor": "reviewer-one", "reason": "Checked"},
+    {"mode": "approve", "approval_position": 2, "decision_actor": "reviewer-two", "reason": "Accepted"},
+    {"mode": "background"}
+  ],
+  "expected": {
+    "outcome": "passed",
+    "state": "completed",
+    "path_position": 1,
+    "current": {"status": "in_progress", "u_score": 7},
+    "approvals": ["approved", "approved"],
+    "scripts": ["succeeded"],
+    "jobs": ["succeeded"]
+  }
+}
+```
+
+`outcome` is required (`passed`, `rejected`, `failed`, or `no_match`). Optional
+assertions are `state`, `path_position`, `path_name`, selected typed `current`
+fields, ordered `approvals`/`scripts`/`jobs` state arrays, and `logs_contains`
+substrings. IDs, timestamps and revision counters are excluded from assertions.
+Expected business-rule failures and rejected paths can be negative tests; invalid
+actors, malformed actions or infrastructure errors always fail the case. Include
+every approval and background action needed to reach a finished simulation state.
+
+Administrator API: `GET/POST /api/extensions/flow-tests/{flow_id}`, `PUT/DELETE
+/api/extensions/flow-tests/{flow_id}/{case_id}` (include numeric case `revision`),
+and `POST /api/extensions/flow-tests/{flow_id}/run`. At most eight cases are stored
+per workflow, with 32 actions per case, 32 KiB sample data and 16 KiB expectations.
+Each replay has up to three seconds; publication's syntax checks and entire suite
+share a six-second budget. Draft/case/policy writers are excluded during replay so
+publication cannot race with a test edit. CI requires saved-case and publication
+gate API tests plus browser/keyboard/accessibility coverage on all five projects.
+
 The source is interpreted by the existing bounded server-side Vedic runtime.
 `वर्तमान` / `current`, `पूर्व` / `previous`, and `संदर्भ` / `context` remain available.
 During workflow execution, `संदर्भ.workflow` includes `flow_id`, `version`,

@@ -1,8 +1,8 @@
 const {test,expect}=require('@playwright/test');
 const AxeBuilder=require('@axe-core/playwright').default;
-const {login,api,record}=require('./helpers.cjs');
+const {login,api,record,prepareFlowCase}=require('./helpers.cjs');
 test.setTimeout(90000);
-async function post(page,path,body,status=200){const r=await api(page,path,'POST',body);expect(r.status(),await r.text()).toBe(status);return r.status()===204?null:r.json();}
+async function post(page,path,body,status=200){if(/^\/api\/flows\/[^/]+\/publish$/.test(path))await prepareFlowCase(page,path.split('/')[3]);const r=await api(page,path,'POST',body);expect(r.status(),await r.text()).toBe(status);return r.status()===204?null:r.json();}
 async function schema(page){
  for(const [path,body] of [['tables',{name:'u_workflow_browser',label:'Workflow browser log',access:'owner'}],['columns',{table:'u_workflow_browser',name:'u_name',type:'text'}]]){
   const r=await api(page,'/api/extensions/'+path,'POST',body);expect([200,409]).toContain(r.status());
@@ -24,7 +24,7 @@ test('flow editor authors, orders, validates and versions accessible Vedic steps
  const axe=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze();expect(axe.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
  await dialog.getByRole('button',{name:'प्रारूप सहेजें',exact:true}).click();await expect(dialog).toBeHidden();const card=page.locator('.flow-card').filter({has:page.getByRole('heading',{name:'वैदिक संपादक परीक्षण',exact:true})});const id=await card.getAttribute('data-flow');
  try{
-  await card.getByRole('button',{name:'प्रकाशित करें',exact:true}).click();await expect(card).toContainText('सक्रिय · संस्करण १');await page.reload();await card.getByRole('button',{name:'संपादित करें',exact:true}).click();await expect(main.locator('[data-script-index]')).toHaveCount(2);await expect(main.locator('[data-script-index="1"] [data-script-field="mode"]')).toHaveValue('async');await expect(branch.locator('[data-script-field="source"]')).toHaveValue(source('branch'));await page.keyboard.press('Escape');
+  await prepareFlowCase(page,await card.getAttribute('data-flow'));await card.getByRole('button',{name:'प्रकाशित करें',exact:true}).click();await expect(card).toContainText('सक्रिय · संस्करण १');await page.reload();await card.getByRole('button',{name:'संपादित करें',exact:true}).click();await expect(main.locator('[data-script-index]')).toHaveCount(2);await expect(main.locator('[data-script-index="1"] [data-script-field="mode"]')).toHaveValue('async');await expect(branch.locator('[data-script-field="source"]')).toHaveValue(source('branch'));await page.keyboard.press('Escape');
  }finally{await pause(page,id);}
 });
 

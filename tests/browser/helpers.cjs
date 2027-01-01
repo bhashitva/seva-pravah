@@ -1,5 +1,6 @@
 const { expect } = require('@playwright/test');
-const PASSWORD = 'Browser-Fixture-Only-2026!';
+const PASSWORD = process.env.SEVA_BROWSER_PASSWORD;
+if(!PASSWORD)throw new Error('Browser fixture password is not configured');
 
 async function openLogin(page, path = '/') {
   const session = page.waitForResponse(response => new URL(response.url()).pathname === '/session' && response.request().method() === 'GET');
@@ -41,4 +42,20 @@ async function record(page, title) {
 }
 
 const ticketRow = (page, title) => page.getByRole('row').filter({ has: page.getByRole('cell', { name: title, exact: true }) });
-module.exports = { PASSWORD, openLogin, login, api, record, ticketRow };
+async function prepareFlowCase(page,id){
+ const catalog=await (await api(page,'/api/flows')).json(),f=catalog.flows.find(f=>f.id===id);
+ const paths=catalog.paths.filter(p=>p.flow_id===id&&p.version==='0');
+ const path=p=>({name:p.name,field:p.field,value:p.value,team:p.team,steps:catalog.steps.filter(s=>s.flow_id===id&&s.version==='0'&&s.path_position===p.position).map(s=>({name:s.name,team:s.team})),scripts:catalog.scripts.filter(s=>s.flow_id===id&&s.version==='0'&&s.path_position===p.position).map(s=>({name:s.name,source:s.source,mode:s.mode,after_step:s.after_step}))});
+ const main=path(paths.find(p=>p.position==='0')),workflow={name:f.name,kind:f.kind,priority:f.priority,team:f.team,approval:f.approval,steps:main.steps,scripts:main.scripts,branches:paths.filter(p=>p.position!=='0').map(path)},sample={kind:f.kind,priority:f.priority||'3'};
+ const start=await api(page,'/api/extensions/debug','POST',{workflow,current:sample});expect(start.status(),await start.text()).toBe(200);const run=await start.json();let result=run.result;
+ try{for(let i=0;i<40;i++){
+  if(['completed','rejected','error','no_match'].includes(result.state))break;
+  const body=result.state==='paused'?{mode:'continue'}:result.state==='approval'?{mode:'approve',approval_position:result.approval.position}:{mode:'background'};
+  const response=await api(page,`/api/extensions/debug/${run.id}/resume`,'POST',body);expect(response.status(),await response.text()).toBe(200);result=(await response.json()).result;
+ }}finally{expect((await api(page,`/api/extensions/debug/${run.id}/stop`,'POST',{})).status()).toBe(200);}
+ expect(['completed','rejected','error','no_match']).toContain(result.state);
+ const body={name:'Publication regression baseline',sample,creator:result.creator,actions:result.actions,expected:{outcome:result.outcome,state:result.state}},base='/api/extensions/flow-tests/'+id;
+ const saved=await (await api(page,base)).json(),old=saved.cases.find(c=>c.name===body.name);if(old)body.revision=old.revision;
+ const response=await api(page,base+(old?'/'+old.id:''),old?'PUT':'POST',body);expect(response.status(),await response.text()).toBe(200);
+}
+module.exports = { PASSWORD, openLogin, login, api, record, ticketRow, prepareFlowCase };

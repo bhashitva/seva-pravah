@@ -1,3 +1,4 @@
+from saved_case_fixture import prepare_case
 """Exercise the real Bhash designer, published routing and immutable ticket snapshots."""
 import sqlite3
 import unittest
@@ -5,6 +6,8 @@ from integration import WorkflowIntegration, Client
 
 
 class FlowDesigner(unittest.TestCase):
+    requires_extensions=True
+    stop=classmethod(WorkflowIntegration.stop.__func__)
     setUpClass=classmethod(WorkflowIntegration.setUpClass.__func__)
     start=classmethod(WorkflowIntegration.start.__func__)
     tearDownClass=classmethod(WorkflowIntegration.tearDownClass.__func__)
@@ -24,7 +27,9 @@ class FlowDesigner(unittest.TestCase):
             code,result=admin.call('/api/flows');self.assertEqual(code,200)
             return next(f for f in result['flows'] if f['id']==fid)
         def action(fid,name,expected=200):
-            revision=row(fid)['revision'];self.assertEqual(admin.call(f'/api/flows/{fid}/{name}','POST',{'revision':revision})[0],expected)
+            revision=row(fid)['revision'];
+            if name=='publish':prepare_case(admin,fid)
+            self.assertEqual(admin.call(f'/api/flows/{fid}/{name}','POST',{'revision':revision})[0],expected)
             return revision
         def ticket(priority='1',**extra):
             values=dict(kind='incident',title='डिज़ाइनर परीक्षण',description='सुरक्षित प्रवाह',department='संचालन',priority=priority,ci='');values.update(extra)
@@ -48,7 +53,7 @@ class FlowDesigner(unittest.TestCase):
         self.assertEqual(admin.call(f'/api/flows/{fid}','PUT',updated)[0],409)
         self.assertEqual(ticket()['team'],'मानव संसाधन')  # editing cannot mutate live version
         action(fid,'publish')
-        self.process.terminate();self.process.wait(timeout=15);self.log.close();self.start()
+        self.stop();self.start()
         admin=self.login('manager');agent=self.login('agent')
         latest=ticket();self.assertEqual((latest['team'],latest['status']),('सुरक्षा दल','new'))
         override=ticket(team='सेवा डेस्क');self.assertEqual(override['team'],'सेवा डेस्क')

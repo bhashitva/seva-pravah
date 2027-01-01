@@ -566,5 +566,18 @@
   "नमूना टिकट इस प्रवाह की शर्त से मेल नहीं खाता।": "The sample ticket does not match this workflow condition.",
   "निर्णय देने वाला उपयोगकर्ता": "Decision user",
   "पूरे प्रवाह का परीक्षण": "Test entire workflow",
-  "पृष्ठभूमि चरण चलाएँ": "Run background step"
+  "पृष्ठभूमि चरण चलाएँ": "Run background step",
+  "अपेक्षित परिणाम (JSON)": "Expected outcome (JSON)",
+  "नया परीक्षण": "New test",
+  "निर्णय और पृष्ठभूमि क्रम (JSON)": "Decisions and background sequence (JSON)",
+  "निर्माता उपयोगकर्ता": "Creator user",
+  "परीक्षण का नाम": "Test name",
+  "परीक्षण के रूप में सहेजें": "Save as test case",
+  "परीक्षण मिटाएँ": "Delete test",
+  "परीक्षण सहेजें": "Save test",
+  "पहले प्रवाह का प्रारूप सहेजें।": "Save the workflow draft first.",
+  "पुराना परिणाम": "Outdated result",
+  "प्रकाशन से पहले वर्तमान प्रारूप पर सभी सहेजे परीक्षण फिर चलेंगे।": "All saved tests will run again against the current draft before publishing.",
+  "सभी परीक्षण चलाएँ": "Run all tests",
+  "सहेजे गए परीक्षण": "Saved tests"
 }

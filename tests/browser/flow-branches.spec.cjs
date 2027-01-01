@@ -1,7 +1,7 @@
 const {test,expect}=require('@playwright/test');
 const AxeBuilder=require('@axe-core/playwright').default;
 const fs=require('node:fs/promises');
-const {login,api,record,ticketRow}=require('./helpers.cjs');
+const {login,api,record,ticketRow,prepareFlowCase}=require('./helpers.cjs');
 async function scan(page,info,name){const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze();const path=info.outputPath(`axe-branches-${name}.json`);await fs.writeFile(path,JSON.stringify(result,null,2));await info.attach(name,{path,contentType:'application/json'});expect(result.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.failureSummary)}))).toEqual([]);}
 async function pause(page,fid){const response=await api(page,'/api/flows');if(response.ok()){const f=(await response.json()).flows.find(f=>f.id===fid);if(f?.active==='1')expect((await api(page,`/api/flows/${fid}/pause`,'POST',{revision:f.revision})).status()).toBe(200);}}
 
@@ -49,7 +49,7 @@ test('Devanagari designer edits conditional paths and ordered approval steps acc
   await dialog.getByRole('button',{name:'प्रारूप सहेजें',exact:true}).click();await expect(dialog).toBeHidden();
   const card=page.locator('.flow-card').filter({has:page.getByRole('heading',{name:'शर्त और क्रम',exact:true})});await expect(card).toContainText('जरूरी समस्या');
   const fid=await card.getAttribute('data-flow');
-  try{await card.getByRole('button',{name:'प्रकाशित करें',exact:true}).click();await expect(card).toContainText('सक्रिय · संस्करण १');await scan(page,info,'published-branches');await page.reload();await expect(card).toContainText('जरूरी समस्या');await card.getByRole('button',{name:'संपादित करें',exact:true}).click();const editor=page.getByRole('dialog',{name:'प्रवाह संपादित करें',exact:true});await expect(editor.locator('[data-path="0"] [data-stage]')).toHaveCount(2);await expect(editor.getByRole('textbox',{name:'शाखा १ का नाम',exact:true})).toHaveValue('जरूरी समस्या');await page.keyboard.press('Escape');}
+  try{await prepareFlowCase(page,await card.getAttribute('data-flow'));await card.getByRole('button',{name:'प्रकाशित करें',exact:true}).click();await expect(card).toContainText('सक्रिय · संस्करण १');await scan(page,info,'published-branches');await page.reload();await expect(card).toContainText('जरूरी समस्या');await card.getByRole('button',{name:'संपादित करें',exact:true}).click();const editor=page.getByRole('dialog',{name:'प्रवाह संपादित करें',exact:true});await expect(editor.locator('[data-path="0"] [data-stage]')).toHaveCount(2);await expect(editor.getByRole('textbox',{name:'शाखा १ का नाम',exact:true})).toHaveValue('जरूरी समस्या');await page.keyboard.press('Escape');}
   finally{await pause(page,fid);}
 });
 
@@ -58,7 +58,7 @@ test('branch approvals hand off to each team and release work only after the fin
   await login(page,'branch-admin','workflows');
   const values={name:'क्रमबद्ध शाखा',kind:'problem',priority:'',team:'सेवा डेस्क',approval:'no',steps:[],branches:[{name:'दोहरा निर्णय',field:'department',value:'संचालन',team:'सेवा डेस्क',steps:[{name:'प्रबंधक समीक्षा',team:'शाखा समीक्षा दल'},{name:'अंतिम मंजूरी',team:'शाखा मंजूरी दल'}]}]};
   const created=await api(page,'/api/flows','POST',values);expect(created.status()).toBe(200);const fid=(await created.json()).id;
-  const f=(await (await api(page,'/api/flows')).json()).flows.find(f=>f.id===fid);expect((await api(page,`/api/flows/${fid}/publish`,'POST',{revision:f.revision})).status()).toBe(200);
+  const f=(await (await api(page,'/api/flows')).json()).flows.find(f=>f.id===fid);await prepareFlowCase(page,fid);expect((await api(page,`/api/flows/${fid}/publish`,'POST',{revision:f.revision})).status()).toBe(200);
   try{
     await api(page,'/logout','POST');await login(page,'branch-user');
     const saved=await api(page,'/api/records','POST',{kind:'problem',title:'क्रम में मंजूरी वाला टिकट',description:'दो टीमों की समीक्षा',priority:'2',department:'संचालन',ci:''});expect(saved.status()).toBe(201);const rid=(await saved.json()).id;

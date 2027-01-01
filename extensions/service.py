@@ -13,6 +13,7 @@ from .runtime import VedicRuntime
 from .workflows import execute_steps,job_receipt
 from . import workflow_debug
 from .workflow_simulation import Simulation
+from . import flow_cases
 
 OPERATIONS={'create','update','delete','assign','team','comment','approve','load','change'}
 FIELDS={'create':{'records':{'kind','title','description','priority','department','ci','team'},'assets':{'id','name','kind','owner','status'},'relations':{'source','target'}},'update':{'records':{'status','assignee'}},'assign':{'records':{'assignee'}},'team':{'records':{'team'}},'comment':{'records':{'text'}},'approve':{'records':{'status','reason'}}}
@@ -35,7 +36,7 @@ class Platform:
         self.path=str(path);self.sessions={};self.session_lock=threading.Lock();self.stop=threading.Event()
     def bootstrap(self):
         db=connect(self.path)
-        try:initialize(db)
+        try:initialize(db);flow_cases.initialize(db)
         finally:db.close()
     def validation(self,source):
         if not isinstance(source,str) or len(source.encode())>65536:fail('Source limit is 64 KiB')
@@ -43,7 +44,7 @@ class Platform:
         try:return runtime.invoke('validate',{'source':source})
         finally:runtime.close()
     def validate_workflow(self,db,who,body):
-        actor(db,who,True);scripts=body.get('scripts');deadline=time.monotonic()+3
+        actor(db,who,True);scripts=body.get('scripts');deadline=time.monotonic()+6
         if not isinstance(scripts,list) or len(scripts)>16:fail('Workflow script limit exceeded')
         for step in scripts:
             if time.monotonic()>deadline:fail('Workflow validation deadline exceeded')
@@ -51,7 +52,11 @@ class Platform:
             if not isinstance(source,str) or not 1<=len(source.encode())<=8192:fail('Workflow source limit is 8 KiB per step')
             result=self.validation(source)
             if not result.get('valid'):fail('Invalid Vedic step '+str(step.get('name',''))+': '+encoded(result.get('logs',[]))[:1600])
-        return {'valid':True}
+        identity=body.get('flow_id');workflow,revision=flow_cases.draft(db,identity)
+        if str(revision)!=str(body.get('revision')):fail('Workflow changed; reload it',409)
+        tests=flow_cases.run(db,who,identity,deadline)
+        if not tests['passed']:fail('Saved workflow tests failed: '+', '.join(r['name'] for r in tests['results'] if not r['passed']),409)
+        return {'valid':True,'tests':tests}
     def definition(self,db,body,who,identity=None):
         result={k:body.get(k) for k in ['name','target','table','operation','timing','mode','source']}
         if not isinstance(result['name'],str) or not 1<=len(result['name'])<=120:fail('A rule name is required')
@@ -294,6 +299,9 @@ class Platform:
         parts=path.strip('/').split('/')[2:]
         if not parts:fail('Extension endpoint not found',404)
         resource=parts[0];identity=parts[1] if len(parts)>1 else None;action=parts[2] if len(parts)>2 else None
+        if resource=='flow-tests':
+            if len(parts)>3 or not identity or method not in (['POST'] if action=='run' else ['PUT','DELETE'] if action else ['GET','POST']):fail('Method not allowed',405)
+            return flow_cases.api(db,who,identity,action,method,body)
         allowed={'schema':['GET'],'runs':['GET'],'validate':['POST'],'data':['POST'],'client':['POST'],'debug':['POST'],'tables':['POST'],'columns':['POST'],'jobs':['POST'] if action else ['GET'],'rules':['POST'] if action else ['GET','PUT'] if identity else ['GET','POST']}
         if len(parts)>3 or method not in allowed.get(resource,[]):fail('Method not allowed',405)
         if resource=='client':

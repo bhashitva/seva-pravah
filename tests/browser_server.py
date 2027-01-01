@@ -11,7 +11,7 @@ import time
 
 from integration import Client, ROOT, APP_JAR
 
-PASSWORD = 'Browser-Fixture-Only-2026!'
+PASSWORD = os.environ['SEVA_BROWSER_PASSWORD']
 ORIGIN = 'http://127.0.0.1:8765'
 
 
@@ -48,6 +48,7 @@ def seed():
         ('locale-admin','admin','',True,['records.write','approvals.manage','assets.manage','users.manage']),
         ('studio-admin','admin','',True,['records.write','approvals.manage','assets.manage','users.manage']),
         ('studio-user','viewer','',True,['records.write']),
+        ('case-admin','admin','',True,['records.write','approvals.manage','assets.manage','users.manage']),
         ('script-flow-admin','admin','',True,['records.write','approvals.manage','assets.manage','users.manage']),
         ('script-flow-user','viewer','',True,['records.write']),
         ('a11y-admin','admin','',True,['records.write','approvals.manage','assets.manage','users.manage'])]:
